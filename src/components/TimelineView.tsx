@@ -16,6 +16,7 @@ import {
   useEditor,
 } from '../store.ts';
 import { formatDuration, formatTime } from '../utils.ts';
+import { IconCopy, IconGap, IconScissors, IconTrash, IconZoomIn } from './Icons.tsx';
 
 const TRACK_HEIGHT = 74;
 
@@ -110,13 +111,13 @@ export function TimelineView(): ReactElement {
       <div className="panel-head">
         <h2>Timeline</h2>
         <div className="timeline-tools">
-          <button className="btn small" onClick={splitAtPlayhead} title="Split at playhead (S)">Split</button>
-          <button className="btn small" onClick={deleteSelected} title="Delete (Del)">Delete</button>
-          <button className="btn small" onClick={duplicateSelected} title="Duplicate (D)">Duplicate</button>
-          <button className="btn small" onClick={() => closeGapsOnTrack(0)} title="Remove gaps on the main track">Close gaps</button>
+          <button className="btn small" onClick={splitAtPlayhead} title="Split at playhead (S)"><IconScissors size={13} /> Split</button>
+          <button className="btn small" onClick={deleteSelected} title="Delete the selected clip (Del)"><IconTrash size={13} /> Delete</button>
+          <button className="btn small" onClick={duplicateSelected} title="Duplicate the selected clip (D)"><IconCopy size={13} /> Duplicate</button>
+          <button className="btn small" onClick={() => closeGapsOnTrack(0)} title="Remove gaps on the main track"><IconGap size={13} /> Close gaps</button>
           <span className="divider" />
           <label className="zoom">
-            Zoom
+            <IconZoomIn size={13} />
             <input
               type="range"
               min={12}

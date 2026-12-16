@@ -28,11 +28,13 @@ import { Inspector } from './Inspector.tsx';
 import { MediaBin } from './MediaBin.tsx';
 import { Preview } from './Preview.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
+import { ShortcutsModal } from './ShortcutsModal.tsx';
 import { TimelineView } from './TimelineView.tsx';
 import { TopBar } from './TopBar.tsx';
 
 export function App(): ReactElement {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const timeline = useEditor((s) => s.timeline);
   const playing = useEditor((s) => s.playing);
   const busy = useEditor((s) => s.busy);
@@ -183,6 +185,13 @@ export function App(): ReactElement {
         case 'Home':
           setPlayhead(0);
           break;
+        case '?':
+          setShortcutsOpen((open) => !open);
+          break;
+        case 'Escape':
+          setShortcutsOpen(false);
+          setSettingsOpen(false);
+          break;
         default:
           break;
       }
@@ -203,6 +212,7 @@ export function App(): ReactElement {
         onSave={saveProject}
         onExport={exportVideo}
         onSettings={() => setSettingsOpen(true)}
+        onShortcuts={() => setShortcutsOpen(true)}
         onNew={() => {
           newProject();
           toast('New project');
@@ -210,12 +220,13 @@ export function App(): ReactElement {
       />
       <div className="workspace">
         <MediaBin onImport={importFiles} />
-        <Preview />
+        <Preview onImport={importFiles} onOpen={openProject} />
         <Inspector />
       </div>
       <TimelineView />
       <AiPanel onApplyCuts={onApplyCuts} />
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
       {busy && (
         <div className="busy-bar">
           <span>{busy.label}</span>

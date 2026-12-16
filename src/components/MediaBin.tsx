@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { addAssetToTimeline, select, useEditor } from '../store.ts';
 import { formatDuration } from '../utils.ts';
+import { IconImport, IconPlus } from './Icons.tsx';
 
 interface Props {
   onImport: () => void;
@@ -13,13 +14,14 @@ export function MediaBin({ onImport }: Props): ReactElement {
     <aside className="panel media-bin">
       <div className="panel-head">
         <h2>Media</h2>
-        <button className="btn small" onClick={onImport}>Import</button>
+        <button className="btn small" onClick={onImport}><IconImport size={13} /> Import</button>
       </div>
       {assets.length === 0 ? (
         <div className="empty">
-          <p>No media yet.</p>
+          <div className="empty-icon"><IconImport size={20} /></div>
+          <p className="empty-title">No media yet</p>
           <p className="muted small">Import video, audio or images, then add them to the timeline.</p>
-          <button className="btn primary" onClick={onImport}>Choose files</button>
+          <button className="btn primary" onClick={onImport}><IconImport /> Choose files</button>
         </div>
       ) : (
         <ul className="asset-list">
@@ -47,7 +49,7 @@ export function MediaBin({ onImport }: Props): ReactElement {
                 title="Add to the end of the main track"
                 onClick={() => addAssetToTimeline(asset.id, 0)}
               >
-                +
+                <IconPlus size={14} />
               </button>
             </li>
           ))}

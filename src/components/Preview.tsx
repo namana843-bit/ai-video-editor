@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 import { clipEnd } from '../../core/timeline.ts';
 import type { Clip, MediaAsset } from '../../core/types.ts';
 import { projectDuration, setPlayhead, setPlaying, useEditor } from '../store.ts';
+import { IconPause, IconPlay, IconStart } from './Icons.tsx';
+import { WelcomeOverlay } from './WelcomeOverlay.tsx';
 import { formatTime, toFileUrl } from '../utils.ts';
 
 interface LayerProps {
@@ -46,7 +48,12 @@ function VideoLayer({ clip, asset, playhead, playing, settingsWidth, settingsHei
   return <video ref={videoRef} className="preview-layer" style={style} src={toFileUrl(asset.path)} muted={clip.muted} playsInline />;
 }
 
-export function Preview(): ReactElement {
+interface PreviewProps {
+  onImport: () => void;
+  onOpen: () => void;
+}
+
+export function Preview({ onImport, onOpen }: PreviewProps): ReactElement {
   const timeline = useEditor((s) => s.timeline);
   const playhead = useEditor((s) => s.playhead);
   const playing = useEditor((s) => s.playing);
@@ -63,7 +70,10 @@ export function Preview(): ReactElement {
         <span className="muted small">{formatTime(playhead, true)} / {formatTime(duration, true)}</span>
       </div>
       <div className="preview-stage" style={{ aspectRatio: `${timeline.settings.width} / ${timeline.settings.height}` }}>
-        {active.length === 0 && <div className="preview-empty">Nothing at the playhead</div>}
+        {timeline.clips.length === 0 && <WelcomeOverlay onImport={onImport} onOpen={onOpen} />}
+        {timeline.clips.length > 0 && active.length === 0 && (
+          <div className="preview-empty">Nothing at the playhead</div>
+        )}
         {active.map((clip) => {
           const asset = timeline.assets.find((a) => a.id === clip.assetId);
           if (!asset) return null;
@@ -93,8 +103,11 @@ export function Preview(): ReactElement {
         )}
       </div>
       <div className="transport">
-        <button className="btn" onClick={() => setPlayhead(0)}>Start</button>
-        <button className="btn primary" onClick={() => setPlaying(!playing)}>
+        <button className="btn icon" onClick={() => setPlayhead(0)} title="Go to the start (Home)">
+          <IconStart />
+        </button>
+        <button className="btn primary play-btn" onClick={() => setPlaying(!playing)} title="Play or pause (Space)">
+          {playing ? <IconPause /> : <IconPlay />}
           {playing ? 'Pause' : 'Play'}
         </button>
         <input
