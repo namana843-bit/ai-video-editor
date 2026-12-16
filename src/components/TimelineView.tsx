@@ -193,6 +193,9 @@ export function TimelineView(): ReactElement {
                         className="clip-handle left"
                         onPointerDown={(event) => beginDrag(event, clip, 'trim-start')}
                       />
+                      {clip.transition && clip.transition.type !== 'none' && (
+                        <span className="clip-transition" title={`${clip.transition.type} · ${clip.transition.duration.toFixed(2)}s`} />
+                      )}
                       <span className="clip-name">{asset?.name ?? 'clip'}</span>
                       <span className="clip-time">{formatDuration(clipDuration(clip))}</span>
                       <div

@@ -16,6 +16,7 @@ import {
   removeClip,
   rippleDeleteRange,
   rippleDeleteRanges,
+  setTransition as setTransitionOnTimeline,
   splitAt,
   timelineDuration,
   trackEnd,
@@ -197,6 +198,20 @@ export function setZoom(zoom: number): void {
 
 export function patchClip(clipId: string, patch: Parameters<typeof updateClip>[2]): void {
   commit(updateClip(state.timeline, clipId, patch));
+}
+
+export function setClipTransition(clipId: string, type: 'none' | 'crossfade' | 'dissolve' | 'slide', duration: number): void {
+  commit(setTransitionOnTimeline(state.timeline, clipId, type, duration));
+}
+
+export function setClipFilter(clipId: string, key: 'brightness' | 'contrast' | 'saturation', value: number): void {
+  const clip = findClip(state.timeline, clipId);
+  if (!clip) return;
+  commit(updateClip(state.timeline, clipId, { filters: { ...clip.filters, [key]: value } }));
+}
+
+export function resetClipFilters(clipId: string): void {
+  commit(updateClip(state.timeline, clipId, { filters: { brightness: 0, contrast: 1, saturation: 1 } }));
 }
 
 export function moveClipTo(clipId: string, start: number, track?: number): void {

@@ -32,7 +32,11 @@ function VideoLayer({ clip, asset, playhead, playing, settingsWidth, settingsHei
     else video.pause();
   }, [asset.duration, clip.muted, clip.speed, clip.volume, localTime, playing]);
 
+  const cssFilter = `brightness(${(1 + clip.filters.brightness).toFixed(3)}) contrast(${clip.filters.contrast.toFixed(
+    3,
+  )}) saturate(${clip.filters.saturation.toFixed(3)})`;
   const style: Record<string, string | number> = {
+    filter: cssFilter,
     left: `${(clip.transform.x / Math.max(1, settingsWidth)) * 100}%`,
     top: `${(clip.transform.y / Math.max(1, settingsHeight)) * 100}%`,
     width: `${(clip.transform.width / Math.max(1, settingsWidth)) * 100}%`,

@@ -27,6 +27,21 @@ export interface Transform {
   height: number;
 }
 
+export type TransitionType = 'none' | 'crossfade' | 'slide' | 'dissolve';
+
+export interface Transition {
+  type: TransitionType;
+  /** Overlap with the previous clip on the same track, in seconds. */
+  duration: number;
+}
+
+/** Colour and light adjustments for one clip. Neutral is 0 / 1 / 1. */
+export interface ClipFilters {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+}
+
 export interface Clip {
   id: string;
   assetId: string;
@@ -45,6 +60,9 @@ export interface Clip {
   muted: boolean;
   opacity: number;
   transform: Transform;
+  filters: ClipFilters;
+  /** Transition into this clip from the one before it on the same track. */
+  transition: Transition;
 }
 
 export interface Caption {

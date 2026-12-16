@@ -1,9 +1,9 @@
 // Pure timeline operations. No Electron, no ffmpeg: every edit the UI can make
 // is a function here, which keeps the editing rules testable on their own.
 
-import { defaultTransform } from './defaults.ts';
+import { defaultTransform, neutralFilters, noTransition } from './defaults.ts';
 import { newId } from './ids.ts';
-import type { Clip, MediaAsset, Timeline, TimelineCut } from './types.ts';
+import type { Clip, MediaAsset, Timeline, TimelineCut, Transition } from './types.ts';
 
 const EPSILON = 1e-6;
 
@@ -81,6 +81,8 @@ export function addClip(timeline: Timeline, options: AddClipOptions): { timeline
     muted: false,
     opacity: 1,
     transform: defaultTransform(timeline.settings.width, timeline.settings.height),
+    filters: neutralFilters(),
+    transition: noTransition(),
   };
   return { timeline: { ...timeline, clips: [...timeline.clips, clip] }, clip };
 }
@@ -155,6 +157,29 @@ export function trimClip(timeline: Timeline, clipId: string, edge: TrimEdge, tim
   const nextOut = clip.inPoint + (clampedTime - clip.start) * speed;
   return updateClip(timeline, clipId, {
     outPoint: Math.min(nextOut, assetDuration),
+  });
+}
+
+/**
+ * Set the transition into a clip. The clip is pulled left so it overlaps its
+ * neighbour by the transition length, which is what the export renders.
+ */
+export function setTransition(
+  timeline: Timeline,
+  clipId: string,
+  type: Transition['type'],
+  duration: number,
+): Timeline {
+  const clip = findClip(timeline, clipId);
+  if (!clip) return timeline;
+  const previous = clipsOnTrack(timeline, clip.track).filter((c) => c.id !== clipId && c.start < clip.start).pop();
+  const maxOverlap = previous ? Math.min(clipDuration(clip), clipDuration(previous)) * 0.8 : 0;
+  const wanted = type === 'none' ? 0 : Math.min(Math.max(0.1, duration), maxOverlap || 0);
+  const previousOffset = clip.transition?.type === 'none' ? 0 : clip.transition?.duration ?? 0;
+  const start = clip.start + previousOffset - wanted;
+  return updateClip(timeline, clipId, {
+    start: Math.max(previous ? previous.start + 0.05 : 0, start),
+    transition: { type, duration: wanted },
   });
 }
 

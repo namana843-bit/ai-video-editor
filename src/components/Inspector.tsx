@@ -1,6 +1,16 @@
 import type { ReactElement } from 'react';
 import { clipEnd } from '../../core/timeline.ts';
-import { deleteSelected, patchClip, selectionClip, setPlayhead, splitAtPlayhead, useEditor } from '../store.ts';
+import {
+  deleteSelected,
+  patchClip,
+  resetClipFilters,
+  selectionClip,
+  setClipFilter,
+  setClipTransition,
+  setPlayhead,
+  splitAtPlayhead,
+  useEditor,
+} from '../store.ts';
 import { formatTime } from '../utils.ts';
 
 export function Inspector(): ReactElement {
@@ -107,6 +117,59 @@ export function Inspector(): ReactElement {
               </label>
             ))}
           </div>
+        </div>
+
+        <div className="field-group">
+          <div className="group-head">
+            <span className="label">Look</span>
+            <button className="btn tiny ghost" onClick={() => resetClipFilters(clip.id)}>Reset</button>
+          </div>
+          <label className="slider-field">
+            <span className="label">Brightness {clip.filters.brightness.toFixed(2)}</span>
+            <input
+              type="range" min={-0.5} max={0.5} step={0.01} value={clip.filters.brightness}
+              onChange={(event) => setClipFilter(clip.id, 'brightness', Number(event.target.value))}
+            />
+          </label>
+          <label className="slider-field">
+            <span className="label">Contrast {clip.filters.contrast.toFixed(2)}</span>
+            <input
+              type="range" min={0.5} max={1.8} step={0.01} value={clip.filters.contrast}
+              onChange={(event) => setClipFilter(clip.id, 'contrast', Number(event.target.value))}
+            />
+          </label>
+          <label className="slider-field">
+            <span className="label">Saturation {clip.filters.saturation.toFixed(2)}</span>
+            <input
+              type="range" min={0} max={2} step={0.01} value={clip.filters.saturation}
+              onChange={(event) => setClipFilter(clip.id, 'saturation', Number(event.target.value))}
+            />
+          </label>
+        </div>
+
+        <div className="field-group">
+          <span className="label">Transition in</span>
+          <select
+            className="select"
+            value={clip.transition.type}
+            onChange={(event) =>
+              setClipTransition(clip.id, event.target.value as 'none' | 'crossfade' | 'dissolve' | 'slide', clip.transition.duration || 0.5)
+            }
+          >
+            <option value="none">None</option>
+            <option value="crossfade">Crossfade</option>
+            <option value="dissolve">Dissolve</option>
+            <option value="slide">Whip (slide)</option>
+          </select>
+          {clip.transition.type !== 'none' && (
+            <label className="slider-field">
+              <span className="label">Length {clip.transition.duration.toFixed(2)}s</span>
+              <input
+                type="range" min={0.1} max={2} step={0.05} value={clip.transition.duration}
+                onChange={(event) => setClipTransition(clip.id, clip.transition.type, Number(event.target.value))}
+              />
+            </label>
+          )}
         </div>
 
         <div className="field-row">

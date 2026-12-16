@@ -148,3 +148,56 @@ test('fills gaps between clips with black and silence', { skip: !ready && 'ffmpe
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('colour filters reach the ffmpeg graph', () => {
+  const assets: MediaAsset[] = [
+    { id: 'a', path: '/media/a.mp4', name: 'a.mp4', kind: 'video', duration: 5, width: 1920, height: 1080, fps: 30, hasAudio: true },
+  ];
+  let timeline: Timeline = { ...emptyTimeline('filters'), assets };
+  timeline = addClip(timeline, { assetId: 'a', track: 0 }).timeline;
+  const command = buildExportCommand(timeline, { outputPath: '/tmp/out.mp4' });
+  assert.ok(!command.filter.includes('eq='), 'neutral filters add no work');
+
+  const filtered: Timeline = {
+    ...timeline,
+    clips: timeline.clips.map((clip) => ({ ...clip, filters: { brightness: 0.1, contrast: 1.2, saturation: 0.8 } })),
+  };
+  const withFilter = buildExportCommand(filtered, { outputPath: '/tmp/out.mp4' });
+  assert.match(withFilter.filter, /eq=brightness=0\.100:contrast=1\.200:saturation=0\.800/);
+});
+
+test('crossfades two clips and shortens the result by the overlap', { skip: !ready && 'ffmpeg not installed' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cutedit-xfade-'));
+  try {
+    const clipA = join(dir, 'a.mp4');
+    const clipB = join(dir, 'b.mp4');
+    makeClip(clipA, 3, '320x180', 440);
+    makeClip(clipB, 3, '320x180', 660);
+
+    const assets: MediaAsset[] = [
+      { id: 'a', path: clipA, name: 'a.mp4', kind: 'video', duration: 3, width: 320, height: 180, fps: 30, hasAudio: true },
+      { id: 'b', path: clipB, name: 'b.mp4', kind: 'video', duration: 3, width: 320, height: 180, fps: 30, hasAudio: true },
+    ];
+    let timeline: Timeline = { ...emptyTimeline('xfade'), assets };
+    timeline.settings = { ...timeline.settings, width: 320, height: 180, fps: 30 };
+    timeline = addClip(timeline, { assetId: 'a', track: 0 }).timeline;
+    timeline = addClip(timeline, { assetId: 'b', track: 0, at: 2 }).timeline;
+    timeline = {
+      ...timeline,
+      clips: timeline.clips.map((clip, index) =>
+        index === 1 ? { ...clip, transition: { type: 'crossfade', duration: 1 } } : clip,
+      ),
+    };
+
+    const output = join(dir, 'xfade.mp4');
+    const command = buildExportCommand(timeline, { outputPath: output });
+    assert.match(command.filter, /xfade=transition=fade:duration=1\.000:offset=2\.000/);
+    assert.match(command.filter, /acrossfade=d=1\.000/);
+    run([...command.args]);
+
+    const info = probe(output);
+    assert.ok(Math.abs(info.duration - 5) < 0.4, `duration was ${info.duration}, expected about 5s`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

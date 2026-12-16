@@ -1,6 +1,7 @@
 // Turns a timeline into an ffmpeg command. This is the whole export pipeline in
 // one pure function so it can be asserted on in tests without spawning ffmpeg.
 
+import { isNeutralFilters } from './defaults.ts';
 import { clipDuration, clipsOnTrack, timelineDuration, tracks } from './timeline.ts';
 import type { Clip, MediaAsset, Timeline } from './types.ts';
 
@@ -88,8 +89,6 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
   const width = timeline.settings.width;
   const height = timeline.settings.height;
 
-  // Every clip that has any part inside the export range, shifted so the export
-  // starts at zero.
   const allClips = timeline.clips
     .map((clip) => ({ ...clip, start: clip.start - rangeStart }))
     .filter((clip) => clip.start + clipDuration(clip) > 1e-6 && clip.start < rangeEnd - rangeStart + 1e-6)
@@ -100,27 +99,53 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
   const plan = planInputs(timeline, allClips);
 
   const filters: string[] = [];
-  const concatParts: string[] = [];
-  let segment = 0;
+  let counter = 0;
+  const label = (prefix: string) => `${prefix}${counter++}`;
+
+  /** Black picture + silence, used to fill a gap between clips. */
+  const blackSegment = (length: number): { video: string; audio: string } => {
+    const video = label('blk');
+    const audio = label('blka');
+    filters.push(`color=c=black:s=${width}x${height}:r=${fps}:d=${length.toFixed(3)},format=yuv420p[${video}]`);
+    filters.push(
+      `anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:${length.toFixed(3)},asetpts=PTS-STARTPTS[${audio}]`,
+    );
+    return { video, audio };
+  };
+
+  let chainVideo: string | null = null;
+  let chainAudio: string | null = null;
+  let chainLength = 0;
   let cursor = 0;
 
-  const pushBlack = (length: number) => {
-    if (length <= 1e-6) return;
-    filters.push(
-      `color=c=black:s=${width}x${height}:r=${fps}:d=${length.toFixed(3)},format=yuv420p[vseg${segment}]`,
-    );
-    filters.push(
-      `anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:${length.toFixed(3)},asetpts=PTS-STARTPTS[a${segment}]`,
-    );
-    concatParts.push(`[vseg${segment}][a${segment}]`);
-    segment += 1;
+  const appendToChain = (video: string, audio: string, length: number) => {
+    if (!chainVideo || !chainAudio) {
+      chainVideo = video;
+      chainAudio = audio;
+      chainLength = length;
+      return;
+    }
+    const outVideo = label('catv');
+    const outAudio = label('cata');
+    filters.push(`[${chainVideo}][${chainAudio}][${video}][${audio}]concat=n=2:v=1:a=1[${outVideo}][${outAudio}]`);
+    chainVideo = outVideo;
+    chainAudio = outAudio;
+    chainLength += length;
   };
 
   for (const clip of mainClips) {
-    if (clip.start > cursor + 1e-6) pushBlack(clip.start - cursor);
     const asset = timeline.assets.find((a) => a.id === clip.assetId);
     const inputIndex = plan.indexByAsset.get(clip.assetId);
     if (!asset || inputIndex === undefined) continue;
+
+    // Empty space before this clip.
+    if (clip.start > cursor + 1e-6) {
+      const gap = clip.start - cursor;
+      const segment = blackSegment(gap);
+      appendToChain(segment.video, segment.audio, gap);
+      cursor += gap;
+    }
+
     const speed = clip.speed || 1;
     const duration = clipDuration(clip);
 
@@ -134,37 +159,69 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
       `fps=${fps}`,
       'format=yuv420p',
     );
+    if (!isNeutralFilters(clip.filters)) {
+      videoChain.push(
+        `eq=brightness=${clip.filters.brightness.toFixed(3)}:contrast=${clip.filters.contrast.toFixed(3)}:saturation=${clip.filters.saturation.toFixed(3)}`,
+      );
+    }
     if (clip.opacity < 1) videoChain.push(`colorchannelmixer=aa=${clip.opacity.toFixed(3)}`);
-    filters.push(`[${inputIndex}:v]${videoChain.join(',')}[vseg${segment}]`);
+    const clipVideo = label('cv');
+    filters.push(`[${inputIndex}:v]${videoChain.join(',')}[${clipVideo}]`);
 
     const audioChain = [`atrim=start=${clip.inPoint.toFixed(3)}:end=${clip.outPoint.toFixed(3)}`, 'asetpts=PTS-STARTPTS'];
     if (Math.abs(speed - 1) > 1e-6) audioChain.push(...atempoChain(speed));
     audioChain.push('aresample=48000', 'aformat=sample_fmts=fltp:channel_layouts=stereo');
-    const gain = clip.muted ? 0 : clip.volume;
-    audioChain.push(`volume=${gain.toFixed(3)}`);
-
+    audioChain.push(`volume=${(clip.muted ? 0 : clip.volume).toFixed(3)}`);
+    const clipAudio = label('ca');
     if (asset.hasAudio && asset.kind !== 'image') {
-      filters.push(`[${inputIndex}:a]${audioChain.join(',')}[a${segment}]`);
+      filters.push(`[${inputIndex}:a]${audioChain.join(',')}[${clipAudio}]`);
     } else {
       filters.push(
-        `anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS[a${segment}]`,
+        `anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS[${clipAudio}]`,
       );
     }
-    concatParts.push(`[vseg${segment}][a${segment}]`);
+
+    const requested =
+      clip.transition && clip.transition.type !== 'none' ? Math.max(0, clip.transition.duration) : 0;
+    const overlap = Math.min(requested, Math.max(0, chainLength - 0.1), Math.max(0, duration - 0.1));
+
+    if (!chainVideo || !chainAudio) {
+      chainVideo = clipVideo;
+      chainAudio = clipAudio;
+      chainLength = duration;
+    } else if (overlap > 0.02) {
+      // Overlapping the two pictures is what a crossfade is.
+      const offset = Math.max(0, chainLength - overlap);
+      const outVideo = label('xf');
+      const outAudio = label('xfa');
+      filters.push(
+        `[${chainVideo}][${clipVideo}]xfade=transition=${xfadeName(clip.transition?.type)}:duration=${overlap.toFixed(
+          3,
+        )}:offset=${offset.toFixed(3)}[${outVideo}]`,
+      );
+      filters.push(`[${chainAudio}][${clipAudio}]acrossfade=d=${overlap.toFixed(3)}:c1=tri:c2=tri[${outAudio}]`);
+      chainVideo = outVideo;
+      chainAudio = outAudio;
+      chainLength = chainLength + duration - overlap;
+    } else {
+      appendToChain(clipVideo, clipAudio, duration);
+    }
+
     cursor = clip.start + duration;
-    segment += 1;
   }
 
-  if (concatParts.length === 0) {
-    pushBlack(Math.max(0.5, rangeEnd - rangeStart));
-  } else if (rangeEnd - rangeStart > cursor + 1e-6) {
-    pushBlack(rangeEnd - rangeStart - cursor);
+  if (!chainVideo || !chainAudio) {
+    const segment = blackSegment(Math.max(0.5, rangeEnd - rangeStart));
+    chainVideo = segment.video;
+    chainAudio = segment.audio;
+    chainLength = Math.max(0.5, rangeEnd - rangeStart);
+  } else if (rangeEnd - rangeStart > chainLength + 1e-6) {
+    const segment = blackSegment(rangeEnd - rangeStart - chainLength);
+    appendToChain(segment.video, segment.audio, rangeEnd - rangeStart - chainLength);
   }
 
-  filters.push(`${concatParts.join('')}concat=n=${concatParts.length}:v=1:a=1[vcat][acat]`);
-
-  let videoOut = 'vcat';
-  let audioOut = 'acat';
+  let videoOut = chainVideo;
+  let audioOut = chainAudio;
   let overlayIndex = 0;
 
   for (const clip of overlayClips) {
@@ -178,14 +235,17 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
     if (asset.kind !== 'audio') {
       const chain = [
         `trim=start=${clip.inPoint.toFixed(3)}:end=${clip.outPoint.toFixed(3)}`,
-        'setpts=PTS-STARTPTS',
+        Math.abs(speed - 1) > 1e-6 ? `setpts=(PTS-STARTPTS)/${speed.toFixed(4)}` : 'setpts=PTS-STARTPTS',
         `scale=${Math.round(clip.transform.width)}:${Math.round(clip.transform.height)}`,
         'setsar=1',
-        `format=rgba`,
-        `colorchannelmixer=aa=${clip.opacity.toFixed(3)}`,
-        `setpts=PTS+${clip.start.toFixed(3)}/TB`,
+        'format=rgba',
       ];
-      if (Math.abs(speed - 1) > 1e-6) chain.splice(1, 1, `setpts=(PTS-STARTPTS)/${speed.toFixed(4)}`);
+      if (!isNeutralFilters(clip.filters)) {
+        chain.push(
+          `eq=brightness=${clip.filters.brightness.toFixed(3)}:contrast=${clip.filters.contrast.toFixed(3)}:saturation=${clip.filters.saturation.toFixed(3)}`,
+        );
+      }
+      chain.push(`colorchannelmixer=aa=${clip.opacity.toFixed(3)}`, `setpts=PTS+${clip.start.toFixed(3)}/TB`);
       filters.push(`[${inputIndex}:v]${chain.join(',')}[ov${overlayIndex}]`);
       filters.push(
         `[${videoOut}][ov${overlayIndex}]overlay=x=${Math.round(clip.transform.x)}:y=${Math.round(
@@ -206,9 +266,7 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
         `adelay=${Math.round(clip.start * 1000)}|${Math.round(clip.start * 1000)}`,
       ];
       filters.push(`[${inputIndex}:a]${chain.join(',')}[ova${overlayIndex}]`);
-      filters.push(
-        `[${audioOut}][ova${overlayIndex}]amix=inputs=2:duration=first:normalize=0[aout${overlayIndex}]`,
-      );
+      filters.push(`[${audioOut}][ova${overlayIndex}]amix=inputs=2:duration=first:normalize=0[aout${overlayIndex}]`);
       audioOut = `aout${overlayIndex}`;
     }
     overlayIndex += 1;
@@ -216,38 +274,37 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
 
   const filter = filters.join(';');
   const args = [
-    '-y',
-    '-hide_banner',
-    '-nostdin',
+    '-y', '-hide_banner', '-nostdin',
     ...plan.args,
-    '-filter_complex',
-    filter,
-    '-map',
-    `[${videoOut}]`,
-    '-map',
-    `[${audioOut}]`,
-    '-c:v',
-    'libx264',
-    '-preset',
-    options.preset ?? 'medium',
-    '-crf',
-    String(options.crf ?? 20),
-    '-pix_fmt',
-    'yuv420p',
-    '-r',
-    String(fps),
-    '-c:a',
-    'aac',
-    '-b:a',
-    '192k',
-    '-ar',
-    '48000',
-    '-movflags',
-    '+faststart',
+    '-filter_complex', filter,
+    '-map', `[${videoOut}]`,
+    '-map', `[${audioOut}]`,
+    '-c:v', 'libx264',
+    '-preset', options.preset ?? 'medium',
+    '-crf', String(options.crf ?? 20),
+    '-pix_fmt', 'yuv420p',
+    '-r', String(fps),
+    '-c:a', 'aac',
+    '-b:a', '192k',
+    '-ar', '48000',
+    '-movflags', '+faststart',
     options.outputPath,
   ];
 
   return { args, filter, duration: Math.max(0, rangeEnd - rangeStart), tempInputs: [] };
+}
+
+/** ffmpeg's name for each transition the editor offers. */
+function xfadeName(type: string | undefined): string {
+  switch (type) {
+    case 'slide':
+      return 'slideleft';
+    case 'dissolve':
+      return 'dissolve';
+    case 'crossfade':
+    default:
+      return 'fade';
+  }
 }
 
 function shiftClipToZero(clip: Clip): Clip {
