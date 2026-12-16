@@ -185,9 +185,17 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
       );
     }
 
+    // How far this clip already sits over the previous one on the timeline is the
+    // real overlap; the transition length only caps it.
+    const storedOverlap = Math.max(0, cursor - clip.start);
     const requested =
       clip.transition && clip.transition.type !== 'none' ? Math.max(0, clip.transition.duration) : 0;
-    const overlap = Math.min(requested, Math.max(0, chainLength - 0.1), Math.max(0, duration - 0.1));
+    const overlap = Math.min(
+      requested,
+      storedOverlap,
+      Math.max(0, chainLength - 0.1),
+      Math.max(0, duration - 0.1),
+    );
 
     if (!chainVideo || !chainAudio) {
       chainVideo = clipVideo;

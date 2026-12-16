@@ -262,3 +262,24 @@ test('exports ducked music to a real file', { skip: !ready && 'ffmpeg not instal
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a transition shorter than the stored overlap does not leave a black tail', () => {
+  // The clip sits 0.5s over its neighbour but carries a 1s transition: the render
+  // must follow the timeline (5s), not the transition length (4.5s).
+  const assets: MediaAsset[] = [
+    { id: 'a', path: '/media/a.mp4', name: 'a.mp4', kind: 'video', duration: 4, width: 640, height: 360, fps: 30, hasAudio: true },
+    { id: 'b', path: '/media/b.mp4', name: 'b.mp4', kind: 'video', duration: 4, width: 640, height: 360, fps: 30, hasAudio: true },
+  ];
+  let timeline: Timeline = { ...emptyTimeline('overlap'), assets };
+  timeline = addClip(timeline, { assetId: 'a', track: 0, inPoint: 0, outPoint: 3 }).timeline;
+  timeline = addClip(timeline, { assetId: 'b', track: 0, at: 2.5, inPoint: 0, outPoint: 2.5 }).timeline;
+  timeline = {
+    ...timeline,
+    clips: timeline.clips.map((clip, index) =>
+      index === 1 ? { ...clip, transition: { type: 'crossfade', duration: 1 } } : clip,
+    ),
+  };
+  const command = buildExportCommand(timeline, { outputPath: '/tmp/out.mp4' });
+  assert.match(command.filter, /xfade=transition=fade:duration=0\.500:offset=2\.500/);
+  assert.ok(!command.filter.includes('color=c=black'), 'no filler segment is added');
+});

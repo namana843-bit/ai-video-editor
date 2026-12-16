@@ -8,7 +8,7 @@ TypeScript and ffmpeg.
 
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download **CutEdit-0.5.0-win-x64.zip** from
+1. Download **CutEdit-0.5.1-win-x64.zip** from
    [Releases](https://github.com/namana843-bit/ai-video-editor/releases/latest).
 2. Right-click the zip, **Extract All**.
 3. Open the `CutEdit` folder and double-click **CutEdit.exe**.
@@ -91,13 +91,13 @@ npm install
 npm run dist        # installer + portable exe in release/
 ```
 
-- `CutEdit Setup 0.5.0.exe` - installer with a desktop shortcut.
-- `CutEdit 0.5.0.exe` - single portable exe.
+- `CutEdit Setup 0.5.1.exe` - installer with a desktop shortcut.
+- `CutEdit 0.5.1.exe` - single portable exe.
 
 Just a folder you can zip and copy (what the download above is):
 
 ```bash
-npm run dist:zip    # release/CutEdit-0.5.0-win.zip
+npm run dist:zip    # release/CutEdit-0.5.1-win.zip
 ```
 
 `npm start` builds and runs the packaged entry point without making an installer.
@@ -175,7 +175,7 @@ Two design choices worth knowing:
 ## Tests
 
 ```bash
-npm test        # 48 tests
+npm test        # 49 tests
 npm run typecheck
 ```
 
