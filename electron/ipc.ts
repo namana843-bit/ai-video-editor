@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { newId } from '../core/ids.ts';
 import type { MediaAsset, Timeline } from '../core/types.ts';
-import { detectSilence, exportTimeline, probe, resolveTools, thumbnail } from './ffmpeg.ts';
+import { detectSilence, exportTimeline, probe, resolveTools, thumbnail, waveform } from './ffmpeg.ts';
 import { readProject, writeProject, PROJECT_EXTENSION } from './project.ts';
 import { loadSettings, saveSettings, type AppSettings } from './settings.ts';
 import { transcribe } from './whisper.ts';
@@ -112,6 +112,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         } catch {
           asset.thumbnail = undefined;
         }
+        if (asset.hasAudio && asset.duration > 0 && asset.duration < 3600) {
+          try {
+            asset.waveform = await waveform(path, asset.duration);
+          } catch {
+            asset.waveform = undefined;
+          }
+        }
         assets.push(asset);
       } catch (error) {
         console.error(`Could not import ${path}:`, error);
@@ -169,6 +176,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     width?: number;
     height?: number;
     fps?: number;
+    fit?: 'pad' | 'crop';
   }) => {
     exportController?.abort();
     exportController = new AbortController();
@@ -185,6 +193,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         width: payload.width,
         height: payload.height,
         fps: payload.fps,
+        fit: payload.fit,
         signal: exportController.signal,
         onProgress: (percent, stage) => {
           if (!event.sender.isDestroyed()) event.sender.send('export:progress', { percent, stage });

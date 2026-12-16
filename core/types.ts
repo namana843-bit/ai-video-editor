@@ -17,6 +17,8 @@ export interface MediaAsset {
   hasAudio: boolean;
   /** Data URL or file:// URL of a generated thumbnail. */
   thumbnail?: string;
+  /** Data URL of a drawn waveform, used on audio clips in the timeline. */
+  waveform?: string;
 }
 
 export interface Transform {

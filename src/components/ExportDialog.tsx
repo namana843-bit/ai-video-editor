@@ -10,6 +10,7 @@ export interface ExportChoice {
   fps: number;
   crf: number;
   preset: string;
+  fit: 'pad' | 'crop';
 }
 
 interface Props {
@@ -23,11 +24,13 @@ const QUALITY: { label: string; detail: string; crf: number; preset: string }[] 
   { label: 'Small', detail: 'Quick upload, smaller file', crf: 26, preset: 'veryfast' },
 ];
 
-const SIZES: { label: string; detail: string; scale: number }[] = [
-  { label: '1080p', detail: '1920 x 1080', scale: 1 },
-  { label: '720p', detail: '1280 x 720', scale: 2 / 3 },
-  { label: '4K', detail: '3840 x 2160', scale: 2 },
+const SIZES: { label: string; scale: number }[] = [
+  { label: '1080p', scale: 1 },
+  { label: '720p', scale: 2 / 3 },
+  { label: '4K', scale: 2 },
 ];
+
+type Orientation = 'original' | 'vertical';
 
 const FRAMES = [24, 30, 60];
 
@@ -38,12 +41,16 @@ export function ExportDialog({ onCancel, onExport }: Props): ReactElement {
   const [sizeIndex, setSizeIndex] = useState(0);
   const [fps, setFps] = useState(timeline.settings.fps || 30);
   const [qualityIndex, setQualityIndex] = useState(1);
+  const [orientation, setOrientation] = useState<Orientation>('original');
 
   const scale = SIZES[sizeIndex].scale;
-  const width = Math.round((canvasWidth * scale) / 2) * 2;
-  const height = Math.round((canvasHeight * scale) / 2) * 2;
+  const vertical = orientation === 'vertical';
+  // A vertical export keeps the 9:16 shape of the taller side of the canvas.
+  const baseWidth = vertical ? Math.round(Math.max(canvasWidth, (canvasHeight * 9) / 16)) : canvasWidth;
+  const baseHeight = vertical ? Math.round((baseWidth * 16) / 9) : canvasHeight;
+  const width = Math.round((baseWidth * scale) / 2) * 2;
+  const height = Math.round((baseHeight * scale) / 2) * 2;
   const quality = QUALITY[qualityIndex];
-  const vertical = height > width;
 
   return (
     <div className="modal-backdrop" onClick={onCancel} role="presentation">
@@ -51,6 +58,26 @@ export function ExportDialog({ onCancel, onExport }: Props): ReactElement {
         <div className="modal-head">
           <h2>Export video</h2>
           <span className="muted small">{formatDuration(projectDuration())} · MP4 (H.264)</span>
+        </div>
+
+        <div className="option-group">
+          <span className="label">Frame</span>
+          <div className="option-row two">
+            <button
+              className={`option ${orientation === 'original' ? 'selected' : ''}`}
+              onClick={() => setOrientation('original')}
+            >
+              <strong>Original</strong>
+              <span className="muted tiny">{canvasWidth} x {canvasHeight}</span>
+            </button>
+            <button
+              className={`option ${orientation === 'vertical' ? 'selected' : ''}`}
+              onClick={() => setOrientation('vertical')}
+            >
+              <strong>Vertical 9:16</strong>
+              <span className="muted tiny">Shorts / Reels, cropped to fill</span>
+            </button>
+          </div>
         </div>
 
         <div className="option-group">
@@ -63,7 +90,9 @@ export function ExportDialog({ onCancel, onExport }: Props): ReactElement {
                 onClick={() => setSizeIndex(index)}
               >
                 <strong>{size.label}</strong>
-                <span className="muted tiny">{size.detail}</span>
+                <span className="muted tiny">
+                  {Math.round((baseWidth * size.scale) / 2) * 2} x {Math.round((baseHeight * size.scale) / 2) * 2}
+                </span>
               </button>
             ))}
           </div>
@@ -102,7 +131,7 @@ export function ExportDialog({ onCancel, onExport }: Props): ReactElement {
         </div>
 
         <p className="muted small">
-          Output {width} x {height} {vertical ? '(vertical)' : '(landscape)'} · {fps} fps
+          Output {width} x {height} {vertical ? '(vertical, cropped to fill)' : '(landscape)'} · {fps} fps
           {timeline.captions.length + (timeline.texts?.length ?? 0) > 0 && timeline.settings.burnCaptions
             ? ' · captions and text burned in'
             : ''}
@@ -112,7 +141,9 @@ export function ExportDialog({ onCancel, onExport }: Props): ReactElement {
           <button className="btn ghost" onClick={onCancel}>Cancel</button>
           <button
             className="btn primary"
-            onClick={() => onExport({ width, height, fps, crf: quality.crf, preset: quality.preset })}
+            onClick={() =>
+              onExport({ width, height, fps, crf: quality.crf, preset: quality.preset, fit: vertical ? 'crop' : 'pad' })
+            }
           >
             <IconExport /> Export MP4
           </button>

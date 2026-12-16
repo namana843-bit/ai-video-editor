@@ -11,6 +11,8 @@ export interface ExportOptions {
   width?: number;
   height?: number;
   fps?: number;
+  /** 'pad' letterboxes into the output frame, 'crop' fills it and cuts the sides (9:16 reframe). */
+  fit?: 'pad' | 'crop';
   /** Video quality, lower is better quality. Default 20. */
   crf?: number;
   preset?: string;
@@ -156,10 +158,20 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
     const videoChain = [`trim=start=${clip.inPoint.toFixed(3)}:end=${clip.outPoint.toFixed(3)}`];
     if (Math.abs(speed - 1) > 1e-6) videoChain.push(`setpts=(PTS-STARTPTS)/${speed.toFixed(4)}`);
     else videoChain.push('setpts=PTS-STARTPTS');
+    if (options.fit === 'crop') {
+      videoChain.push(
+        `scale=${width}:${height}:force_original_aspect_ratio=increase`,
+        `crop=${width}:${height}`,
+        'setsar=1',
+      );
+    } else {
+      videoChain.push(
+        `scale=${width}:${height}:force_original_aspect_ratio=decrease`,
+        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black`,
+        'setsar=1',
+      );
+    }
     videoChain.push(
-      `scale=${width}:${height}:force_original_aspect_ratio=decrease`,
-      `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black`,
-      'setsar=1',
       `fps=${fps}`,
       'format=yuv420p',
     );
@@ -259,10 +271,11 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
       }
       chain.push(`colorchannelmixer=aa=${clip.opacity.toFixed(3)}`, `setpts=PTS+${clip.start.toFixed(3)}/TB`);
       filters.push(`[${inputIndex}:v]${chain.join(',')}[ov${overlayIndex}]`);
+      const placed = placeOverlay(clip.transform, timeline.settings.width, timeline.settings.height, width, height, options.fit);
       filters.push(
-        `[${videoOut}][ov${overlayIndex}]overlay=x=${Math.round(clip.transform.x)}:y=${Math.round(
-          clip.transform.y,
-        )}:enable='between(t,${clip.start.toFixed(3)},${end.toFixed(3)})':format=auto[vout${overlayIndex}]`,
+        `[${videoOut}][ov${overlayIndex}]overlay=x=${placed.x}:y=${placed.y}:enable='between(t,${clip.start.toFixed(
+          3,
+        )},${end.toFixed(3)})':format=auto[vout${overlayIndex}]`,
       );
       videoOut = `vout${overlayIndex}`;
     }
@@ -317,6 +330,39 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
   ];
 
   return { args, filter, duration: Math.max(0, rangeEnd - rangeStart), tempInputs: [] };
+}
+
+/**
+ * Where an overlay lands in the output frame. With 'crop' the picture is scaled
+ * up to fill the frame, so the overlay is scaled and re-centred to match.
+ */
+export function placeOverlay(
+  transform: { x: number; y: number; width: number; height: number },
+  canvasWidth: number,
+  canvasHeight: number,
+  outWidth: number,
+  outHeight: number,
+  fit: 'pad' | 'crop' = 'pad',
+): { x: number; y: number; width: number; height: number } {
+  if (fit === 'pad') {
+    return {
+      x: Math.round(transform.x),
+      y: Math.round(transform.y),
+      width: Math.round(transform.width),
+      height: Math.round(transform.height),
+    };
+  }
+  const scale = Math.max(outWidth / canvasWidth, outHeight / canvasHeight);
+  const scaledWidth = transform.width * scale;
+  const scaledHeight = transform.height * scale;
+  const offsetX = (canvasWidth * scale - outWidth) / 2;
+  const offsetY = (canvasHeight * scale - outHeight) / 2;
+  return {
+    x: Math.round(transform.x * scale - offsetX),
+    y: Math.round(transform.y * scale - offsetY),
+    width: Math.round(scaledWidth),
+    height: Math.round(scaledHeight),
+  };
 }
 
 /** ffmpeg's name for each transition the editor offers. */

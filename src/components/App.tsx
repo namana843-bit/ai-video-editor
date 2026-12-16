@@ -164,6 +164,7 @@ export function App(): ReactElement {
         width: choice.width,
         height: choice.height,
         fps: choice.fps,
+        fit: choice.fit,
         crf: choice.crf,
         preset: choice.preset,
       });

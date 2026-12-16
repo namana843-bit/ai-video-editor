@@ -197,6 +197,33 @@ export async function thumbnail(filePath: string, atSeconds = 1): Promise<string
   }
 }
 
+/** A waveform picture as a data URL, drawn by ffmpeg's showwavespic. */
+export async function waveform(filePath: string, seconds: number): Promise<string> {
+  const { ffmpeg } = resolveTools();
+  const dir = mkdtempSync(join(tmpdir(), 'cutedit-wave-'));
+  const out = join(dir, 'wave.png');
+  const width = Math.max(400, Math.min(2400, Math.round(seconds * 60)));
+  try {
+    await run(ffmpeg, [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-i',
+      filePath,
+      '-filter_complex',
+      `aformat=channel_layouts=mono,showwavespic=s=${width}x120:colors=#8fb6ff`,
+      '-frames:v',
+      '1',
+      out,
+    ]);
+    const bytes = readFileSync(out);
+    return `data:image/png;base64,${bytes.toString('base64')}`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** Ranges of silence in a file, already padded down to removable cuts. */
 export async function detectSilence(
   filePath: string,

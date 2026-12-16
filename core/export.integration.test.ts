@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildCaptionBurnCommand, buildExportCommand } from './ffmpegGraph.ts';
+import { buildCaptionBurnCommand, buildExportCommand, placeOverlay } from './ffmpegGraph.ts';
 import { captionBurnStyle, toSrt } from './captions.ts';
 import { addClip } from './timeline.ts';
 import { emptyTimeline } from './defaults.ts';
@@ -282,4 +282,47 @@ test('a transition shorter than the stored overlap does not leave a black tail',
   const command = buildExportCommand(timeline, { outputPath: '/tmp/out.mp4' });
   assert.match(command.filter, /xfade=transition=fade:duration=0\.500:offset=2\.500/);
   assert.ok(!command.filter.includes('color=c=black'), 'no filler segment is added');
+});
+
+test('vertical reframe crops the picture instead of letterboxing it', { skip: !ready && 'ffmpeg not installed' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cutedit-reframe-'));
+  try {
+    const clip = join(dir, 'wide.mp4');
+    makeClip(clip, 2, '320x180', 440);
+    const assets: MediaAsset[] = [
+      { id: 'a', path: clip, name: 'wide.mp4', kind: 'video', duration: 2, width: 320, height: 180, fps: 30, hasAudio: true },
+    ];
+    let timeline: Timeline = { ...emptyTimeline('reframe'), assets };
+    timeline.settings = { ...timeline.settings, width: 320, height: 180, fps: 30 };
+    timeline = addClip(timeline, { assetId: 'a', track: 0 }).timeline;
+
+    const output = join(dir, 'vertical.mp4');
+    const command = buildExportCommand(timeline, {
+      outputPath: output,
+      width: 180,
+      height: 320,
+      fit: 'crop',
+    });
+    assert.match(command.filter, /force_original_aspect_ratio=increase/);
+    assert.match(command.filter, /crop=180:320/);
+    assert.ok(!command.filter.includes('pad=180:320'));
+    run([...command.args]);
+
+    const info = probe(output);
+    assert.equal(info.width, 180);
+    assert.equal(info.height, 320);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('overlay placement follows the crop', () => {
+  const padded = placeOverlay({ x: 100, y: 50, width: 400, height: 200 }, 1920, 1080, 1080, 1920, 'pad');
+  assert.deepEqual(padded, { x: 100, y: 50, width: 400, height: 200 });
+
+  // A 16:9 canvas cropped to 9:16 fills the height exactly and cuts the sides.
+  const cropped = placeOverlay({ x: 0, y: 0, width: 1920, height: 1080 }, 1920, 1080, 1080, 1920, 'crop');
+  assert.equal(cropped.width, 3413);
+  assert.equal(cropped.x, -1167);
+  assert.equal(cropped.y, 0);
 });

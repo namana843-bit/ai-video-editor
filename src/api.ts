@@ -21,6 +21,7 @@ export interface ExportPayload {
   width?: number;
   height?: number;
   fps?: number;
+  fit?: 'pad' | 'crop';
   burnCaptions: boolean;
   captionOptions: { fontSize: number; color: string; outline: boolean };
   crf?: number;

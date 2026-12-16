@@ -179,11 +179,20 @@ export function TimelineView(): ReactElement {
                   }
                   const asset = timeline.assets.find((a) => a.id === clip.assetId);
                   const selected = selection.includes(clip.id);
+                  const showWave = Boolean(asset?.waveform) && (asset?.kind === 'audio' || clip.track > 0);
+                  const waveStyle = showWave
+                    ? {
+                        backgroundImage: `url(${asset?.waveform})`,
+                        backgroundSize: `${(asset?.duration ?? 0) * zoom}px 100%`,
+                        backgroundPosition: `${-clip.inPoint * zoom}px center`,
+                        backgroundRepeat: 'no-repeat',
+                      }
+                    : undefined;
                   return (
                     <div
                       key={clip.id}
                       className={`clip ${selected ? 'selected' : ''} kind-${asset?.kind ?? 'video'}`}
-                      style={{ left: `${left}px`, width: `${width}px` }}
+                      style={{ left: `${left}px`, width: `${width}px`, ...waveStyle }}
                       onPointerDown={(event) => beginDrag(event, clip, 'move')}
                       onPointerMove={onPointerMove}
                       onPointerUp={endDrag}
