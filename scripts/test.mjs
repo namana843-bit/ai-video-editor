@@ -13,7 +13,7 @@ function collect(dir) {
   return out;
 }
 
-const files = collect('core');
+const files = [...collect('core'), ...collect('src')];
 if (files.length === 0) {
   console.error('No test files found in core/');
   process.exit(1);

@@ -16,6 +16,8 @@ export interface AppSettings {
   recentProjects: string[];
   /** Put newly imported media straight on the timeline. */
   autoAddToTimeline: boolean;
+  /** Keyboard shortcut per action, e.g. { split: 'S' }. */
+  shortcuts: Record<string, string>;
 }
 
 const DEFAULTS: AppSettings = {
@@ -28,6 +30,7 @@ const DEFAULTS: AppSettings = {
   lastProjectPath: '',
   recentProjects: [],
   autoAddToTimeline: true,
+  shortcuts: {},
 };
 
 function settingsPath(): string {

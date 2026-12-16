@@ -8,7 +8,7 @@ TypeScript and ffmpeg.
 
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download **CutEdit-0.6.0-win-x64.zip** from
+1. Download **CutEdit-0.7.0-win-x64.zip** from
    [Releases](https://github.com/namana843-bit/ai-video-editor/releases/latest).
 2. Right-click the zip, **Extract All**.
 3. Open the `CutEdit` folder and double-click **CutEdit.exe**.
@@ -80,6 +80,12 @@ frame for Shorts and Reels.
 
 ![Export](screenshots/export.png)
 
+### Settings
+
+API key, tool paths, and the shortcut editor.
+
+![Settings](screenshots/settings.png)
+
 ### Text and look
 
 Titles over the picture, plus per-clip brightness, contrast and saturation.
@@ -114,13 +120,13 @@ npm install
 npm run dist        # installer + portable exe in release/
 ```
 
-- `CutEdit Setup 0.6.0.exe` - installer with a desktop shortcut.
-- `CutEdit 0.6.0.exe` - single portable exe.
+- `CutEdit Setup 0.7.0.exe` - installer with a desktop shortcut.
+- `CutEdit 0.7.0.exe` - single portable exe.
 
 Just a folder you can zip and copy (what the download above is):
 
 ```bash
-npm run dist:zip    # release/CutEdit-0.6.0-win.zip
+npm run dist:zip    # release/CutEdit-0.7.0-win.zip
 ```
 
 `npm start` builds and runs the packaged entry point without making an installer.
@@ -149,6 +155,8 @@ makes is the audio you send for transcription. Silence detection, editing and ex
 Without a key you can still import an SRT file and edit it.
 
 ## Keyboard shortcuts
+
+Every shortcut below can be rebound in Settings: click the field, press the keys you want.
 
 | Key | Action |
 | --- | --- |
@@ -198,7 +206,7 @@ Two design choices worth knowing:
 ## Tests
 
 ```bash
-npm test        # 51 tests
+npm test        # 55 tests
 npm run typecheck
 ```
 

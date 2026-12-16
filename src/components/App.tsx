@@ -24,6 +24,7 @@ import {
   useEditor,
   setProjectPath,
 } from '../store.ts';
+import { DEFAULT_SHORTCUTS, keySpec, matchesShortcut, normalizeShortcuts, type ShortcutAction } from '../keys.ts';
 import { AiPanel } from './AiPanel.tsx';
 import { Inspector } from './Inspector.tsx';
 import { MediaBin } from './MediaBin.tsx';
@@ -40,6 +41,7 @@ export function App(): ReactElement {
   const [exportOpen, setExportOpen] = useState(false);
   const [autoAdd, setAutoAdd] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const [shortcuts, setShortcuts] = useState<Record<ShortcutAction, string>>(DEFAULT_SHORTCUTS);
   const timeline = useEditor((s) => s.timeline);
   const playing = useEditor((s) => s.playing);
   const busy = useEditor((s) => s.busy);
@@ -69,7 +71,10 @@ export function App(): ReactElement {
   }, [playing]);
 
   useEffect(() => {
-    void bridge.getSettings().then((settings) => setAutoAdd(settings.autoAddToTimeline !== false));
+    void bridge.getSettings().then((settings) => {
+      setAutoAdd(settings.autoAddToTimeline !== false);
+      setShortcuts(normalizeShortcuts(settings.shortcuts as Partial<Record<ShortcutAction, string>>));
+    });
   }, []);
 
   const importPaths = useCallback(
@@ -184,6 +189,7 @@ export function App(): ReactElement {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      const spec = keySpec(event);
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'z') {
         event.preventDefault();
@@ -196,32 +202,37 @@ export function App(): ReactElement {
         redo();
         return;
       }
-      if (mod && event.key.toLowerCase() === 's') {
+      if (matchesShortcut(spec, shortcuts, 'save')) {
         event.preventDefault();
         void saveProject();
         return;
       }
-      if (mod && event.key.toLowerCase() === 'i') {
+      if (matchesShortcut(spec, shortcuts, 'import')) {
         event.preventDefault();
         void importFiles();
         return;
       }
+      if (matchesShortcut(spec, shortcuts, 'play')) {
+        event.preventDefault();
+        setPlaying(!getState().playing);
+        return;
+      }
+      if (matchesShortcut(spec, shortcuts, 'split')) {
+        event.preventDefault();
+        splitAtPlayhead();
+        return;
+      }
+      if (matchesShortcut(spec, shortcuts, 'delete')) {
+        event.preventDefault();
+        deleteSelected();
+        return;
+      }
+      if (matchesShortcut(spec, shortcuts, 'duplicate')) {
+        event.preventDefault();
+        duplicateSelected();
+        return;
+      }
       switch (event.key) {
-        case ' ':
-          event.preventDefault();
-          setPlaying(!getState().playing);
-          break;
-        case 's':
-        case 'S':
-          splitAtPlayhead();
-          break;
-        case 'Delete':
-        case 'Backspace':
-          deleteSelected();
-          break;
-        case 'd':
-          duplicateSelected();
-          break;
         case 'ArrowRight':
           setPlayhead(nextClipBoundary(getState().playhead));
           break;
@@ -244,7 +255,7 @@ export function App(): ReactElement {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [importFiles, saveProject]);
+  }, [importFiles, saveProject, shortcuts]);
 
   const onApplyCuts = useCallback(() => {
     applyPendingCuts();

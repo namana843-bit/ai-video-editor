@@ -13,6 +13,7 @@ export interface AppSettings {
   lastProjectPath: string;
   recentProjects: string[];
   autoAddToTimeline: boolean;
+  shortcuts: Record<string, string>;
 }
 
 export interface ExportPayload {
@@ -72,6 +73,7 @@ export const bridge: Bridge = window.api ?? {
     lastProjectPath: '',
     recentProjects: [],
     autoAddToTimeline: true,
+    shortcuts: {},
   }),
   setSettings: async (patch) => ({
     openaiApiKey: '',
@@ -83,6 +85,7 @@ export const bridge: Bridge = window.api ?? {
     lastProjectPath: '',
     recentProjects: [],
     autoAddToTimeline: true,
+    shortcuts: {},
     ...patch,
   }),
   chooseMedia: async () => [],

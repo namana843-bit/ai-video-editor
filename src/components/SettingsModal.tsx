@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { bridge, type AppSettings } from '../api.ts';
+import { DEFAULT_SHORTCUTS, SHORTCUT_LABELS, keySpec, normalizeShortcuts, type ShortcutAction } from '../keys.ts';
 
 interface Props {
   onClose: () => void;
@@ -16,6 +17,7 @@ const BLANK: AppSettings = {
   lastProjectPath: '',
   recentProjects: [],
   autoAddToTimeline: true,
+  shortcuts: {},
 };
 
 export function SettingsModal({ onClose }: Props): ReactElement {
@@ -23,7 +25,7 @@ export function SettingsModal({ onClose }: Props): ReactElement {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    void bridge.getSettings().then(setSettings);
+    void bridge.getSettings().then((loaded) => setSettings({ ...loaded, shortcuts: normalizeShortcuts(loaded.shortcuts) }));
   }, []);
 
   const save = async () => {
@@ -103,6 +105,38 @@ export function SettingsModal({ onClose }: Props): ReactElement {
           />
           <span>Add imported media to the timeline automatically</span>
         </label>
+
+        <div className="option-group">
+          <span className="label">Keyboard shortcuts</span>
+          <p className="muted tiny">Click a shortcut, then press the keys you want. Esc cancels.</p>
+          {(Object.keys(SHORTCUT_LABELS) as ShortcutAction[]).map((action) => (
+            <div key={action} className="shortcut-edit">
+              <span>{SHORTCUT_LABELS[action]}</span>
+              <input
+                readOnly
+                className="shortcut-input"
+                value={(settings.shortcuts ?? {})[action] ?? DEFAULT_SHORTCUTS[action]}
+                onKeyDown={(event) => {
+                  event.preventDefault();
+                  if (event.key === 'Escape') {
+                    (event.target as HTMLInputElement).blur();
+                    return;
+                  }
+                  const spec = keySpec(event);
+                  if (!spec) return;
+                  setSettings({ ...settings, shortcuts: { ...(settings.shortcuts ?? {}), [action]: spec } });
+                  (event.target as HTMLInputElement).blur();
+                }}
+              />
+            </div>
+          ))}
+          <button
+            className="btn small ghost"
+            onClick={() => setSettings({ ...settings, shortcuts: { ...DEFAULT_SHORTCUTS } })}
+          >
+            Reset shortcuts
+          </button>
+        </div>
         <div className="modal-actions">
           <button className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn primary" onClick={() => void save()} disabled={saving}>

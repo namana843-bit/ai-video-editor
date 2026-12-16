@@ -1,7 +1,7 @@
 {
   "name": "cutedit",
   "productName": "CutEdit",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "CutEdit - an AI video editor for Windows: timeline editing, automatic captions, silence and filler auto-cut, text-based editing, MP4 export.",
   "license": "MIT",
   "author": "Naman Arora",
