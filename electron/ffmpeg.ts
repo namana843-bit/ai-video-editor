@@ -10,7 +10,8 @@ import {
   buildExportCommand,
   type ExportOptions,
 } from '../core/ffmpegGraph.ts';
-import { captionBurnStyle, toSrt } from '../core/captions.ts';
+import { captionBurnStyle } from '../core/captions.ts';
+import { buildAss, hasBurnableText } from '../core/overlays.ts';
 import { DEFAULT_SILENCE_OPTIONS, parseSilenceLog, silenceToCuts, type SilenceOptions } from '../core/silence.ts';
 import type { MediaAsset, SourceCut, Timeline } from '../core/types.ts';
 
@@ -258,7 +259,7 @@ export async function exportTimeline(request: ExportRequest): Promise<{ outputPa
   const { ffmpeg } = resolveTools();
   const command = buildExportCommand(request.timeline, request);
   const workDir = mkdtempSync(join(tmpdir(), 'cutedit-export-'));
-  const shouldBurn = Boolean(request.burnCaptions && request.timeline.captions.length > 0);
+  const shouldBurn = Boolean(request.burnCaptions && hasBurnableText(request.timeline));
 
   try {
     const cutPath = shouldBurn ? join(workDir, 'cut.mp4') : request.outputPath;
@@ -270,15 +271,16 @@ export async function exportTimeline(request: ExportRequest): Promise<{ outputPa
     });
 
     if (shouldBurn) {
-      const srtName = 'captions.srt';
-      writeFileSync(join(workDir, srtName), toSrt(request.timeline.captions), 'utf8');
+      const assName = 'overlays.ass';
+      writeFileSync(join(workDir, assName), buildAss(request.timeline), 'utf8');
       const style = captionBurnStyle(request.captionOptions ?? { fontSize: 44, color: '#FFFFFF', outline: true });
       const burnArgs = buildCaptionBurnCommand({
         inputPath: cutPath,
         outputPath: request.outputPath,
-        subtitleFileName: srtName,
+        subtitleFileName: assName,
         style,
         crf: request.crf,
+        plainSubtitles: true,
       });
       await run(ffmpeg, ['-progress', 'pipe:1', '-nostats', ...burnArgs], {
         cwd: workDir,

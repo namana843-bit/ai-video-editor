@@ -93,6 +93,23 @@ export function Preview({ onImport, onOpen }: PreviewProps): ReactElement {
             />
           );
         })}
+        {(timeline.texts ?? [])
+          .filter((text) => playhead >= text.start && playhead <= text.end)
+          .map((text) => (
+            <div
+              key={text.id}
+              className="preview-text"
+              style={{
+                top: text.position === 'top' ? '8%' : text.position === 'middle' ? '45%' : '78%',
+                color: text.color,
+                fontWeight: text.bold ? 700 : 500,
+                fontSize: `${(text.fontSize / timeline.settings.height) * 100}cqh`,
+                textShadow: '0 3px 14px rgba(0,0,0,0.85)',
+              }}
+            >
+              {text.text}
+            </div>
+          ))}
         {caption && (
           <div
             className="preview-caption"

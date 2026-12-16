@@ -65,6 +65,22 @@ export interface Clip {
   transition: Transition;
 }
 
+export type TextPosition = 'top' | 'middle' | 'bottom';
+
+/** A title or caption-style text placed over the picture for a stretch of time. */
+export interface TextOverlay {
+  id: string;
+  /** Timeline seconds. */
+  start: number;
+  end: number;
+  text: string;
+  position: TextPosition;
+  /** Font size in output pixels. */
+  fontSize: number;
+  color: string;
+  bold: boolean;
+}
+
 export interface Caption {
   id: string;
   /** Timeline seconds. */
@@ -89,6 +105,7 @@ export interface Timeline {
   assets: MediaAsset[];
   clips: Clip[];
   captions: Caption[];
+  texts: TextOverlay[];
   settings: ProjectSettings;
 }
 

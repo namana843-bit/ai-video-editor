@@ -8,7 +8,7 @@ TypeScript and ffmpeg.
 
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download **CutEdit-0.3.0-win-x64.zip** from
+1. Download **CutEdit-0.4.0-win-x64.zip** from
    [Releases](https://github.com/namana843-bit/ai-video-editor/releases/latest).
 2. Right-click the zip, **Extract All**.
 3. Open the `CutEdit` folder and double-click **CutEdit.exe**.
@@ -30,6 +30,8 @@ Groq key. Everything else (cutting, auto-cut, export) works offline.
 - Per-clip speed (0.25x - 4x), volume, mute, opacity, and position/size on the canvas.
 - Per-clip look: brightness, contrast and saturation, previewed live and baked into the export.
 - Transitions between clips on the main track: crossfade, dissolve, and a whip-style slide.
+- Text overlays: titles and hooks over the picture, with position, size and colour, burned into the
+  export through libass.
 - Live preview of the timeline with the caption overlay, plus a playhead you can scrub.
 - Undo and redo for every edit.
 
@@ -84,13 +86,13 @@ npm install
 npm run dist        # installer + portable exe in release/
 ```
 
-- `CutEdit Setup 0.3.0.exe` - installer with a desktop shortcut.
-- `CutEdit 0.3.0.exe` - single portable exe.
+- `CutEdit Setup 0.4.0.exe` - installer with a desktop shortcut.
+- `CutEdit 0.4.0.exe` - single portable exe.
 
 Just a folder you can zip and copy (what the download above is):
 
 ```bash
-npm run dist:zip    # release/CutEdit-0.3.0-win.zip
+npm run dist:zip    # release/CutEdit-0.4.0-win.zip
 ```
 
 `npm start` builds and runs the packaged entry point without making an installer.
@@ -139,6 +141,7 @@ core/                 the editing engine - no Electron, no React, unit tested
   types.ts            the project model (assets, clips, captions, settings)
   timeline.ts         add, split, trim, move, ripple delete, close gaps
   captions.ts         SRT/VTT parsing and writing, burn-in styling
+  overlays.ts         captions and text overlays as one ASS document for libass
   transcript.ts       filler detection, cue building, transcript -> cuts
   silence.ts          silencedetect log parsing and cut generation
   ffmpegGraph.ts      timeline -> ffmpeg filter graph (export, caption pass)
@@ -167,14 +170,14 @@ Two design choices worth knowing:
 ## Tests
 
 ```bash
-npm test        # 38 tests
+npm test        # 45 tests
 npm run typecheck
 ```
 
 The suite covers the timeline operations, caption parsing, transcript cuts, silence parsing, colour
-filters, transitions and command building. Five of the tests are end to end: they generate footage
-with ffmpeg, export a cut timeline, burn captions, fill a gap, crossfade two clips, and check the
-result with ffprobe.
+filters, transitions, ASS text rendering and command building. Six of the tests are end to end:
+they generate footage with ffmpeg, export a cut timeline, burn captions and a title, fill a gap,
+crossfade two clips, and check the result with ffprobe.
 
 ## Project files
 

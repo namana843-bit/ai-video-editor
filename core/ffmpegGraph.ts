@@ -324,7 +324,12 @@ export function buildCaptionBurnCommand(options: {
   subtitleFileName: string;
   style: string;
   crf?: number;
+  /** Use the subtitle file's own styling (ASS carries it), instead of forcing a style. */
+  plainSubtitles?: boolean;
 }): string[] {
+  const subtitleFilter = options.plainSubtitles
+    ? `subtitles=${escapeFilterPath(options.subtitleFileName)}`
+    : `subtitles=${escapeFilterPath(options.subtitleFileName)}:force_style='${options.style}'`;
   return [
     '-y',
     '-hide_banner',
@@ -332,7 +337,7 @@ export function buildCaptionBurnCommand(options: {
     '-i',
     options.inputPath,
     '-vf',
-    `subtitles=${escapeFilterPath(options.subtitleFileName)}:force_style='${options.style}'`,
+    subtitleFilter,
     '-c:v',
     'libx264',
     '-preset',

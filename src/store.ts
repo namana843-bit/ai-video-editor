@@ -26,7 +26,7 @@ import {
 } from '../core/timeline.ts';
 import { wordsToCaptions } from '../core/transcript.ts';
 import { normalizeCaptions } from '../core/captions.ts';
-import type { Caption, MediaAsset, SourceCut, Timeline, TimelineCut, TranscriptWord } from '../core/types.ts';
+import type { Caption, MediaAsset, SourceCut, TextOverlay, Timeline, TimelineCut, TranscriptWord } from '../core/types.ts';
 
 export interface BusyState {
   label: string;
@@ -265,6 +265,31 @@ export function updateCaption(id: string, patch: Partial<Caption>): void {
 
 export function removeCaption(id: string): void {
   setCaptions(state.timeline.captions.filter((c) => c.id !== id));
+}
+
+export function addText(at: number): void {
+  const overlay: TextOverlay = {
+    id: newId('text'),
+    start: Math.max(0, at),
+    end: Math.max(0, at) + 3,
+    text: 'Your text here',
+    position: 'middle',
+    fontSize: 64,
+    color: '#FFFFFF',
+    bold: true,
+  };
+  commit({ ...state.timeline, texts: [...(state.timeline.texts ?? []), overlay] });
+}
+
+export function updateText(id: string, patch: Partial<TextOverlay>): void {
+  commit({
+    ...state.timeline,
+    texts: (state.timeline.texts ?? []).map((text) => (text.id === id ? { ...text, ...patch } : text)),
+  });
+}
+
+export function removeText(id: string): void {
+  commit({ ...state.timeline, texts: (state.timeline.texts ?? []).filter((text) => text.id !== id) });
 }
 
 export function setTranscript(assetId: string, words: TranscriptWord[]): void {

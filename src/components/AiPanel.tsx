@@ -7,7 +7,9 @@ import { bridge } from '../api.ts';
 import {
   applyPendingCuts,
   clearPendingCuts,
+  addText,
   removeCaption,
+  removeText,
   setBusy,
   setCaptions,
   setPlayhead,
@@ -16,11 +18,12 @@ import {
   stageSourceCuts,
   toast,
   updateCaption,
+  updateText,
   useEditor,
 } from '../store.ts';
 import { formatDuration, formatTime } from '../utils.ts';
 
-type Tab = 'captions' | 'autocut' | 'transcript';
+type Tab = 'captions' | 'autocut' | 'transcript' | 'text';
 
 interface Props {
   onApplyCuts: () => void;
@@ -31,6 +34,7 @@ export function AiPanel({ onApplyCuts }: Props): ReactElement {
   const timeline = useEditor((s) => s.timeline);
   const transcript = useEditor((s) => s.transcript);
   const pendingCuts = useEditor((s) => s.pendingCuts);
+  const playhead = useEditor((s) => s.playhead);
   const [assetId, setAssetId] = useState<string>('');
   const [noiseDb, setNoiseDb] = useState(-30);
   const [minSilence, setMinSilence] = useState(0.6);
@@ -144,6 +148,7 @@ export function AiPanel({ onApplyCuts }: Props): ReactElement {
           <button className={tab === 'captions' ? 'tab active' : 'tab'} onClick={() => setTab('captions')}>Captions</button>
           <button className={tab === 'autocut' ? 'tab active' : 'tab'} onClick={() => setTab('autocut')}>Auto-cut</button>
           <button className={tab === 'transcript' ? 'tab active' : 'tab'} onClick={() => setTab('transcript')}>Transcript</button>
+          <button className={tab === 'text' ? 'tab active' : 'tab'} onClick={() => setTab('text')}>Text</button>
         </div>
         <div className="ai-head-right">
           <select value={assetId} onChange={(event) => setAssetId(event.target.value)} aria-label="Audio source">
@@ -226,6 +231,51 @@ export function AiPanel({ onApplyCuts }: Props): ReactElement {
                 <span className="muted">→</span>
                 <span className="mono">{formatTime(cut.end, true)}</span>
                 <span className="muted small">{formatDuration(cut.end - cut.start)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'text' && (
+        <div className="ai-body">
+          <div className="ai-actions column">
+            <button className="btn primary" onClick={() => addText(playhead)}>
+              Add text at the playhead
+            </button>
+            <p className="muted small">
+              Text sits over the picture and is burned into the export. Use it for titles, hooks and lower thirds.
+            </p>
+          </div>
+          <div className="segment-list">
+            {(timeline.texts ?? []).length === 0 && <p className="muted small">No text yet.</p>}
+            {(timeline.texts ?? []).map((text) => (
+              <div key={text.id} className="text-row">
+                <textarea
+                  defaultValue={text.text}
+                  rows={1}
+                  onBlur={(event) => updateText(text.id, { text: event.target.value })}
+                />
+                <select className="select" value={text.position} onChange={(event) => updateText(text.id, { position: event.target.value as 'top' | 'middle' | 'bottom' })}>
+                  <option value="top">Top</option>
+                  <option value="middle">Middle</option>
+                  <option value="bottom">Bottom</option>
+                </select>
+                <input
+                  className="number-input"
+                  type="number"
+                  min={16}
+                  max={200}
+                  value={text.fontSize}
+                  onChange={(event) => updateText(text.id, { fontSize: Number(event.target.value) })}
+                />
+                <input
+                  type="color"
+                  className="color-input"
+                  value={text.color}
+                  onChange={(event) => updateText(text.id, { color: event.target.value })}
+                />
+                <button className="btn tiny ghost" onClick={() => removeText(text.id)}>x</button>
               </div>
             ))}
           </div>

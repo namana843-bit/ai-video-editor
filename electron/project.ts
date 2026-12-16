@@ -19,6 +19,7 @@ export function deserializeProject(text: string): Timeline {
     assets: parsed.assets ?? [],
     clips: parsed.clips ?? [],
     captions: parsed.captions ?? [],
+    texts: parsed.texts ?? [],
     settings: { ...base.settings, ...(parsed.settings ?? {}) },
   };
   return timeline;

@@ -36,6 +36,7 @@ export function emptyTimeline(name = 'Untitled project'): Timeline {
     assets: [],
     clips: [],
     captions: [],
+    texts: [],
     settings: { ...DEFAULT_SETTINGS },
   };
 }
