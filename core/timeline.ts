@@ -83,6 +83,7 @@ export function addClip(timeline: Timeline, options: AddClipOptions): { timeline
     transform: defaultTransform(timeline.settings.width, timeline.settings.height),
     filters: neutralFilters(),
     transition: noTransition(),
+    duck: false,
   };
   return { timeline: { ...timeline, clips: [...timeline.clips, clip] }, clip };
 }

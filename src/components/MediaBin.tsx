@@ -5,9 +5,11 @@ import { IconImport, IconPlus } from './Icons.tsx';
 
 interface Props {
   onImport: () => void;
+  autoAdd: boolean;
+  onToggleAutoAdd: (value: boolean) => void;
 }
 
-export function MediaBin({ onImport }: Props): ReactElement {
+export function MediaBin({ onImport, autoAdd, onToggleAutoAdd }: Props): ReactElement {
   const assets = useEditor((s) => s.timeline.assets);
 
   return (
@@ -16,6 +18,10 @@ export function MediaBin({ onImport }: Props): ReactElement {
         <h2>Media</h2>
         <button className="btn small" onClick={onImport}><IconImport size={13} /> Import</button>
       </div>
+      <label className="auto-add" title="New imports go straight to the end of the main track">
+        <input type="checkbox" checked={autoAdd} onChange={(event) => onToggleAutoAdd(event.target.checked)} />
+        <span>Add imports to the timeline</span>
+      </label>
       {assets.length === 0 ? (
         <div className="empty">
           <div className="empty-icon"><IconImport size={20} /></div>

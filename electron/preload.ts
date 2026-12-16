@@ -1,7 +1,7 @@
 // The only bridge between the UI and the machine. Every function here maps to
 // one explicit IPC channel; the renderer gets no Node access at all.
 
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 const api = {
   getSettings: () => ipcRenderer.invoke('settings:get'),
@@ -26,6 +26,14 @@ const api = {
     const listener = (_event: unknown, payload: { percent: number; stage: string }) => callback(payload);
     ipcRenderer.on('export:progress', listener);
     return () => ipcRenderer.removeListener('export:progress', listener);
+  },
+  /** Absolute path of a file the user dropped on the window. */
+  getPathForFile: (file: File) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return '';
+    }
   },
   platform: process.platform,
 };

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bridge } from '../api.ts';
-import type { ReactElement } from 'react';
+import type { DragEvent as ReactDragEvent, ReactElement } from 'react';
 import {
+  addAssetToTimeline,
   addAssets,
   applyPendingCuts,
   deleteSelected,
@@ -27,6 +28,7 @@ import { AiPanel } from './AiPanel.tsx';
 import { Inspector } from './Inspector.tsx';
 import { MediaBin } from './MediaBin.tsx';
 import { Preview } from './Preview.tsx';
+import { ExportDialog, type ExportChoice } from './ExportDialog.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
 import { ShortcutsModal } from './ShortcutsModal.tsx';
 import { TimelineView } from './TimelineView.tsx';
@@ -35,6 +37,9 @@ import { TopBar } from './TopBar.tsx';
 export function App(): ReactElement {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [autoAdd, setAutoAdd] = useState(true);
+  const [dragging, setDragging] = useState(false);
   const timeline = useEditor((s) => s.timeline);
   const playing = useEditor((s) => s.playing);
   const busy = useEditor((s) => s.busy);
@@ -63,19 +68,49 @@ export function App(): ReactElement {
     return () => cancelAnimationFrame(frameRef.current);
   }, [playing]);
 
+  useEffect(() => {
+    void bridge.getSettings().then((settings) => setAutoAdd(settings.autoAddToTimeline !== false));
+  }, []);
+
+  const importPaths = useCallback(
+    async (paths: string[]) => {
+      if (paths.length === 0) return;
+      try {
+        setBusy({ label: 'Reading media', percent: 0 });
+        const assets = await bridge.importMedia(paths);
+        addAssets(assets);
+        if (autoAdd) {
+          for (const asset of assets) addAssetToTimeline(asset.id, 0);
+        }
+      } catch (error) {
+        toast(String((error as Error).message), 'error');
+      } finally {
+        setBusy(null);
+      }
+    },
+    [autoAdd],
+  );
+
   const importFiles = useCallback(async () => {
     const paths = await bridge.chooseMedia();
-    if (paths.length === 0) return;
-    try {
-      setBusy({ label: 'Reading media', percent: 0 });
-      const assets = await bridge.importMedia(paths);
-      addAssets(assets);
-    } catch (error) {
-      toast(String((error as Error).message), 'error');
-    } finally {
-      setBusy(null);
-    }
-  }, []);
+    await importPaths(paths);
+  }, [importPaths]);
+
+  const onDrop = useCallback(
+    (event: ReactDragEvent) => {
+      event.preventDefault();
+      setDragging(false);
+      const paths = Array.from(event.dataTransfer.files)
+        .map((file) => bridge.getPathForFile(file))
+        .filter((path) => Boolean(path));
+      if (paths.length === 0) {
+        toast('Could not read those files. Use Import instead.', 'error');
+        return;
+      }
+      void importPaths(paths);
+    },
+    [importPaths],
+  );
 
   const saveProject = useCallback(async () => {
     const state = getState();
@@ -101,12 +136,17 @@ export function App(): ReactElement {
     }
   }, []);
 
-  const exportVideo = useCallback(async () => {
+  const exportVideo = useCallback(() => {
     const state = getState();
     if (state.timeline.clips.length === 0) {
       toast('Add a clip to the timeline first', 'error');
       return;
     }
+    setExportOpen(true);
+  }, []);
+
+  const runExport = useCallback(async (choice: ExportChoice) => {
+    const state = getState();
     const outputPath = await bridge.chooseSavePath(`${state.timeline.name || 'export'}.mp4`);
     if (!outputPath) return;
     const stop = bridge.onExportProgress(({ percent, stage }) => setBusyProgress(percent, stage));
@@ -121,6 +161,11 @@ export function App(): ReactElement {
           color: state.timeline.settings.captionColor,
           outline: state.timeline.settings.captionOutline,
         },
+        width: choice.width,
+        height: choice.height,
+        fps: choice.fps,
+        crf: choice.crf,
+        preset: choice.preset,
       });
       toast(`Exported: ${result.outputPath}`);
       void bridge.revealFile(result.outputPath);
@@ -205,7 +250,15 @@ export function App(): ReactElement {
   }, []);
 
   return (
-    <div className="app">
+    <div
+      className="app"
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+    >
       <TopBar
         onImport={importFiles}
         onOpen={openProject}
@@ -219,7 +272,14 @@ export function App(): ReactElement {
         }}
       />
       <div className="workspace">
-        <MediaBin onImport={importFiles} />
+        <MediaBin
+          onImport={importFiles}
+          autoAdd={autoAdd}
+          onToggleAutoAdd={(value) => {
+            setAutoAdd(value);
+            void bridge.setSettings({ autoAddToTimeline: value });
+          }}
+        />
         <Preview onImport={importFiles} onOpen={openProject} />
         <Inspector />
       </div>
@@ -227,6 +287,20 @@ export function App(): ReactElement {
       <AiPanel onApplyCuts={onApplyCuts} />
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
+      {exportOpen && (
+        <ExportDialog
+          onCancel={() => setExportOpen(false)}
+          onExport={(choice) => {
+            setExportOpen(false);
+            void runExport(choice);
+          }}
+        />
+      )}
+      {dragging && (
+        <div className="drop-overlay">
+          <div className="drop-card">Drop video, audio or images to import</div>
+        </div>
+      )}
       {busy && (
         <div className="busy-bar">
           <span>{busy.label}</span>

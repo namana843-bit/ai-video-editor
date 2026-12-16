@@ -8,7 +8,7 @@ TypeScript and ffmpeg.
 
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download **CutEdit-0.4.0-win-x64.zip** from
+1. Download **CutEdit-0.5.0-win-x64.zip** from
    [Releases](https://github.com/namana843-bit/ai-video-editor/releases/latest).
 2. Right-click the zip, **Extract All**.
 3. Open the `CutEdit` folder and double-click **CutEdit.exe**.
@@ -25,13 +25,17 @@ Groq key. Everything else (cutting, auto-cut, export) works offline.
 ## What it does
 
 **Editing**
-- Import video, audio and images (mp4, mov, mkv, webm, avi, mp3, wav, m4a, flac, png, jpg, webp).
+- Import video, audio and images (mp4, mov, mkv, webm, avi, mp3, wav, m4a, flac, png, jpg, webp),
+  by the Import button or by dropping files on the window. New imports can go straight to the
+  timeline.
 - Timeline with a main track plus overlay tracks. Trim, split, move, duplicate and delete clips.
 - Per-clip speed (0.25x - 4x), volume, mute, opacity, and position/size on the canvas.
 - Per-clip look: brightness, contrast and saturation, previewed live and baked into the export.
 - Transitions between clips on the main track: crossfade, dissolve, and a whip-style slide.
 - Text overlays: titles and hooks over the picture, with position, size and colour, burned into the
   export through libass.
+- Music ducking: mark a clip on an overlay track and it steps back automatically while the main track
+  has sound (an ffmpeg sidechain compressor).
 - Live preview of the timeline with the caption overlay, plus a playhead you can scrub.
 - Undo and redo for every edit.
 
@@ -54,7 +58,8 @@ Groq key. Everything else (cutting, auto-cut, export) works offline.
   timeline. This is the fastest way to tighten a talking-head clip.
 
 **Export**
-- H.264 MP4 with AAC audio, 1080p or whatever canvas size the project uses.
+- H.264 MP4 with AAC audio. Pick the resolution (720p / 1080p / 4K), the frame rate (24 / 30 / 60)
+  and the quality before you export.
 - Overlay tracks are composited, gaps are filled with black, and captions are burned in a
   second pass so a caption problem can never lose the edit.
 
@@ -86,13 +91,13 @@ npm install
 npm run dist        # installer + portable exe in release/
 ```
 
-- `CutEdit Setup 0.4.0.exe` - installer with a desktop shortcut.
-- `CutEdit 0.4.0.exe` - single portable exe.
+- `CutEdit Setup 0.5.0.exe` - installer with a desktop shortcut.
+- `CutEdit 0.5.0.exe` - single portable exe.
 
 Just a folder you can zip and copy (what the download above is):
 
 ```bash
-npm run dist:zip    # release/CutEdit-0.4.0-win.zip
+npm run dist:zip    # release/CutEdit-0.5.0-win.zip
 ```
 
 `npm start` builds and runs the packaged entry point without making an installer.
@@ -170,14 +175,14 @@ Two design choices worth knowing:
 ## Tests
 
 ```bash
-npm test        # 45 tests
+npm test        # 48 tests
 npm run typecheck
 ```
 
 The suite covers the timeline operations, caption parsing, transcript cuts, silence parsing, colour
-filters, transitions, ASS text rendering and command building. Six of the tests are end to end:
-they generate footage with ffmpeg, export a cut timeline, burn captions and a title, fill a gap,
-crossfade two clips, and check the result with ffprobe.
+filters, transitions, ASS text rendering, ducking and command building. Seven of the tests are end
+to end: they generate footage with ffmpeg, export a cut timeline, burn captions and a title, fill a
+gap, crossfade two clips, duck music under a voice, and check the result with ffprobe.
 
 ## Project files
 

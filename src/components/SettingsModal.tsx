@@ -15,6 +15,7 @@ const BLANK: AppSettings = {
   ffprobePath: '',
   lastProjectPath: '',
   recentProjects: [],
+  autoAddToTimeline: true,
 };
 
 export function SettingsModal({ onClose }: Props): ReactElement {
@@ -94,6 +95,14 @@ export function SettingsModal({ onClose }: Props): ReactElement {
             />
           </label>
         </div>
+        <label className="checkbox-field">
+          <input
+            type="checkbox"
+            checked={settings.autoAddToTimeline}
+            onChange={(event) => setSettings({ ...settings, autoAddToTimeline: event.target.checked })}
+          />
+          <span>Add imported media to the timeline automatically</span>
+        </label>
         <div className="modal-actions">
           <button className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn primary" onClick={() => void save()} disabled={saving}>

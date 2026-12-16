@@ -63,6 +63,8 @@ export interface Clip {
   filters: ClipFilters;
   /** Transition into this clip from the one before it on the same track. */
   transition: Transition;
+  /** Audio only: dip this clip's level while the main track has sound (music ducking). */
+  duck: boolean;
 }
 
 export type TextPosition = 'top' | 'middle' | 'bottom';

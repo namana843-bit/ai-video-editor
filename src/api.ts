@@ -12,11 +12,15 @@ export interface AppSettings {
   ffprobePath: string;
   lastProjectPath: string;
   recentProjects: string[];
+  autoAddToTimeline: boolean;
 }
 
 export interface ExportPayload {
   timeline: Timeline;
   outputPath: string;
+  width?: number;
+  height?: number;
+  fps?: number;
   burnCaptions: boolean;
   captionOptions: { fontSize: number; color: string; outline: boolean };
   crf?: number;
@@ -42,6 +46,7 @@ export interface Bridge {
   cancelExport(): Promise<boolean>;
   revealFile(path: string): Promise<void>;
   onExportProgress(callback: (payload: { percent: number; stage: string }) => void): () => void;
+  getPathForFile(file: File): string;
   platform: string;
 }
 
@@ -65,6 +70,7 @@ export const bridge: Bridge = window.api ?? {
     ffprobePath: '',
     lastProjectPath: '',
     recentProjects: [],
+    autoAddToTimeline: true,
   }),
   setSettings: async (patch) => ({
     openaiApiKey: '',
@@ -75,6 +81,7 @@ export const bridge: Bridge = window.api ?? {
     ffprobePath: '',
     lastProjectPath: '',
     recentProjects: [],
+    autoAddToTimeline: true,
     ...patch,
   }),
   chooseMedia: async () => [],
@@ -93,6 +100,7 @@ export const bridge: Bridge = window.api ?? {
   cancelExport: async () => false,
   revealFile: async () => undefined,
   onExportProgress: () => () => undefined,
+  getPathForFile: () => '',
   platform: 'browser',
 };
 

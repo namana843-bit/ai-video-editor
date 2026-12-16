@@ -102,6 +102,12 @@ export function Inspector(): ReactElement {
           <input type="checkbox" checked={clip.muted} onChange={(event) => patchClip(clip.id, { muted: event.target.checked })} />
           <span>Mute this clip</span>
         </label>
+        {clip.track > 0 && (
+          <label className="checkbox-field" title="Lower this automatically while the main track has sound">
+            <input type="checkbox" checked={clip.duck} onChange={(event) => patchClip(clip.id, { duck: event.target.checked })} />
+            <span>Duck under the voice (music)</span>
+          </label>
+        )}
 
         <div className="field-group">
           <span className="label">Position and size (px)</span>

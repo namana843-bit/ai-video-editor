@@ -166,6 +166,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     captionOptions: { fontSize: number; color: string; outline: boolean };
     crf?: number;
     preset?: string;
+    width?: number;
+    height?: number;
+    fps?: number;
   }) => {
     exportController?.abort();
     exportController = new AbortController();
@@ -179,6 +182,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         captionOptions: payload.captionOptions,
         crf: payload.crf,
         preset: payload.preset,
+        width: payload.width,
+        height: payload.height,
+        fps: payload.fps,
         signal: exportController.signal,
         onProgress: (percent, stage) => {
           if (!event.sender.isDestroyed()) event.sender.send('export:progress', { percent, stage });

@@ -14,6 +14,8 @@ export interface AppSettings {
   ffprobePath: string;
   lastProjectPath: string;
   recentProjects: string[];
+  /** Put newly imported media straight on the timeline. */
+  autoAddToTimeline: boolean;
 }
 
 const DEFAULTS: AppSettings = {
@@ -25,6 +27,7 @@ const DEFAULTS: AppSettings = {
   ffprobePath: '',
   lastProjectPath: '',
   recentProjects: [],
+  autoAddToTimeline: true,
 };
 
 function settingsPath(): string {

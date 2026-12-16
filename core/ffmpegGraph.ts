@@ -7,6 +7,10 @@ import type { Clip, MediaAsset, Timeline } from './types.ts';
 
 export interface ExportOptions {
   outputPath: string;
+  /** Output size and rate. Default to the project's canvas settings. */
+  width?: number;
+  height?: number;
+  fps?: number;
   /** Video quality, lower is better quality. Default 20. */
   crf?: number;
   preset?: string;
@@ -85,9 +89,9 @@ function planInputs(timeline: Timeline, clips: Clip[]): InputPlan {
 export function buildExportCommand(timeline: Timeline, options: ExportOptions): BuiltCommand {
   const rangeStart = options.range?.start ?? 0;
   const rangeEnd = options.range?.end ?? timelineDuration(timeline);
-  const fps = timeline.settings.fps || FPS_FALLBACK;
-  const width = timeline.settings.width;
-  const height = timeline.settings.height;
+  const fps = options.fps ?? timeline.settings.fps ?? FPS_FALLBACK;
+  const width = options.width ?? timeline.settings.width;
+  const height = options.height ?? timeline.settings.height;
 
   const allClips = timeline.clips
     .map((clip) => ({ ...clip, start: clip.start - rangeStart }))
@@ -265,8 +269,21 @@ export function buildExportCommand(timeline: Timeline, options: ExportOptions): 
         `volume=${(clip.muted ? 0 : clip.volume).toFixed(3)}`,
         `adelay=${Math.round(clip.start * 1000)}|${Math.round(clip.start * 1000)}`,
       ];
-      filters.push(`[${inputIndex}:a]${chain.join(',')}[ova${overlayIndex}]`);
-      filters.push(`[${audioOut}][ova${overlayIndex}]amix=inputs=2:duration=first:normalize=0[aout${overlayIndex}]`);
+      const overlayAudio = `ova${overlayIndex}`;
+      filters.push(`[${inputIndex}:a]${chain.join(',')}[${overlayAudio}]`);
+      if (clip.duck) {
+        // Music that steps back whenever the main track has sound.
+        const sidechain = `sc${overlayIndex}`;
+        const mainCopy = `main${overlayIndex}`;
+        const ducked = `duck${overlayIndex}`;
+        filters.push(`[${audioOut}]asplit=2[${sidechain}][${mainCopy}]`);
+        filters.push(
+          `[${overlayAudio}][${sidechain}]sidechaincompress=threshold=0.02:ratio=14:attack=15:release=400[${ducked}]`,
+        );
+        filters.push(`[${mainCopy}][${ducked}]amix=inputs=2:duration=first:normalize=0[aout${overlayIndex}]`);
+      } else {
+        filters.push(`[${audioOut}][${overlayAudio}]amix=inputs=2:duration=first:normalize=0[aout${overlayIndex}]`);
+      }
       audioOut = `aout${overlayIndex}`;
     }
     overlayIndex += 1;

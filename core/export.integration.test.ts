@@ -201,3 +201,64 @@ test('crossfades two clips and shortens the result by the overlap', { skip: !rea
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('export settings override the project canvas', () => {
+  const assets: MediaAsset[] = [
+    { id: 'a', path: '/media/a.mp4', name: 'a.mp4', kind: 'video', duration: 5, width: 1920, height: 1080, fps: 30, hasAudio: true },
+  ];
+  let timeline: Timeline = { ...emptyTimeline('size'), assets };
+  timeline = addClip(timeline, { assetId: 'a', track: 0 }).timeline;
+  const command = buildExportCommand(timeline, { outputPath: '/tmp/out.mp4', width: 1280, height: 720, fps: 60, crf: 23 });
+  assert.ok(command.filter.includes('scale=1280:720'));
+  assert.ok(command.filter.includes('fps=60'));
+  assert.ok(command.args.includes('23'));
+  assert.ok(command.args.includes('60'));
+});
+
+test('ducked music gets a sidechain compressor', () => {
+  const assets: MediaAsset[] = [
+    { id: 'a', path: '/media/a.mp4', name: 'a.mp4', kind: 'video', duration: 5, width: 1920, height: 1080, fps: 30, hasAudio: true },
+    { id: 'm', path: '/media/m.m4a', name: 'm.m4a', kind: 'audio', duration: 5, width: 0, height: 0, fps: 0, hasAudio: true },
+  ];
+  let timeline: Timeline = { ...emptyTimeline('duck'), assets };
+  timeline = addClip(timeline, { assetId: 'a', track: 0 }).timeline;
+  timeline = addClip(timeline, { assetId: 'm', track: 1, at: 0 }).timeline;
+  const plain = buildExportCommand(timeline, { outputPath: '/tmp/out.mp4' });
+  assert.ok(!plain.filter.includes('sidechaincompress'));
+
+  const ducked: Timeline = {
+    ...timeline,
+    clips: timeline.clips.map((clip) => (clip.track === 1 ? { ...clip, duck: true } : clip)),
+  };
+  const command = buildExportCommand(ducked, { outputPath: '/tmp/out.mp4' });
+  assert.match(command.filter, /asplit=2/);
+  assert.match(command.filter, /sidechaincompress=threshold=0\.02:ratio=14/);
+});
+
+test('exports ducked music to a real file', { skip: !ready && 'ffmpeg not installed' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cutedit-duck-'));
+  try {
+    const video = join(dir, 'v.mp4');
+    const music = join(dir, 'm.m4a');
+    makeClip(video, 3, '320x180', 440);
+    run(['-f', 'lavfi', '-i', 'sine=frequency=220:duration=3', '-c:a', 'aac', music]);
+
+    const assets: MediaAsset[] = [
+      { id: 'v', path: video, name: 'v.mp4', kind: 'video', duration: 3, width: 320, height: 180, fps: 30, hasAudio: true },
+      { id: 'm', path: music, name: 'm.m4a', kind: 'audio', duration: 3, width: 0, height: 0, fps: 0, hasAudio: true },
+    ];
+    let timeline: Timeline = { ...emptyTimeline('duck'), assets };
+    timeline.settings = { ...timeline.settings, width: 320, height: 180, fps: 30 };
+    timeline = addClip(timeline, { assetId: 'v', track: 0 }).timeline;
+    timeline = addClip(timeline, { assetId: 'm', track: 1, at: 0 }).timeline;
+    timeline = { ...timeline, clips: timeline.clips.map((c) => (c.track === 1 ? { ...c, duck: true, volume: 0.8 } : c)) };
+
+    const output = join(dir, 'ducked.mp4');
+    run([...buildExportCommand(timeline, { outputPath: output }).args]);
+    const info = probe(output);
+    assert.ok(info.hasAudio);
+    assert.ok(Math.abs(info.duration - 3) < 0.4);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
