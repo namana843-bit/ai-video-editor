@@ -8,7 +8,7 @@ TypeScript and ffmpeg.
 
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download **CutEdit-0.2.0-win-x64.zip** from
+1. Download **CutEdit-0.3.0-win-x64.zip** from
    [Releases](https://github.com/namana843-bit/ai-video-editor/releases/latest).
 2. Right-click the zip, **Extract All**.
 3. Open the `CutEdit` folder and double-click **CutEdit.exe**.
@@ -28,6 +28,8 @@ Groq key. Everything else (cutting, auto-cut, export) works offline.
 - Import video, audio and images (mp4, mov, mkv, webm, avi, mp3, wav, m4a, flac, png, jpg, webp).
 - Timeline with a main track plus overlay tracks. Trim, split, move, duplicate and delete clips.
 - Per-clip speed (0.25x - 4x), volume, mute, opacity, and position/size on the canvas.
+- Per-clip look: brightness, contrast and saturation, previewed live and baked into the export.
+- Transitions between clips on the main track: crossfade, dissolve, and a whip-style slide.
 - Live preview of the timeline with the caption overlay, plus a playhead you can scrub.
 - Undo and redo for every edit.
 
@@ -82,13 +84,13 @@ npm install
 npm run dist        # installer + portable exe in release/
 ```
 
-- `CutEdit Setup 0.2.0.exe` - installer with a desktop shortcut.
-- `CutEdit 0.2.0.exe` - single portable exe.
+- `CutEdit Setup 0.3.0.exe` - installer with a desktop shortcut.
+- `CutEdit 0.3.0.exe` - single portable exe.
 
 Just a folder you can zip and copy (what the download above is):
 
 ```bash
-npm run dist:zip    # release/CutEdit-0.2.0-win.zip
+npm run dist:zip    # release/CutEdit-0.3.0-win.zip
 ```
 
 `npm start` builds and runs the packaged entry point without making an installer.
@@ -165,13 +167,14 @@ Two design choices worth knowing:
 ## Tests
 
 ```bash
-npm test        # 36 tests
+npm test        # 38 tests
 npm run typecheck
 ```
 
-The suite covers the timeline operations, caption parsing, transcript cuts, silence parsing and
-command building. Three of the tests are end to end: they generate footage with ffmpeg, export a
-cut timeline, burn captions, fill a gap, and check the result with ffprobe.
+The suite covers the timeline operations, caption parsing, transcript cuts, silence parsing, colour
+filters, transitions and command building. Five of the tests are end to end: they generate footage
+with ffmpeg, export a cut timeline, burn captions, fill a gap, crossfade two clips, and check the
+result with ffprobe.
 
 ## Project files
 
@@ -184,7 +187,8 @@ copied, so keep the source files where they are.
 - Windows is the packaging target; the app itself runs anywhere Electron does.
 - Caption quality depends on the speech-to-text API you point it at. Without a key you can only
   import SRT.
-- No transitions, effects, colour grading, keyframes or multi-camera sync yet.
+- Transitions are a straight crossfade, dissolve or slide. No effects, colour grading (LUTs),
+  keyframes or multi-camera sync yet.
 - Preview is a live composite of the source files; press **Export MP4** for the exact rendered
   picture.
 - One project, one canvas size. Changing the canvas after adding clips does not rescale existing
