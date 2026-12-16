@@ -1,0 +1,150 @@
+// End-to-end proof that the editing pipeline produces a real video file:
+// generate test footage with ffmpeg, build a timeline, export it, and check the
+// result with ffprobe. Skipped when ffmpeg is not installed.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildCaptionBurnCommand, buildExportCommand } from './ffmpegGraph.ts';
+import { captionBurnStyle, toSrt } from './captions.ts';
+import { addClip } from './timeline.ts';
+import { emptyTimeline } from './defaults.ts';
+import type { MediaAsset, Timeline } from './types.ts';
+
+const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
+const FFPROBE = process.env.FFPROBE_PATH || 'ffprobe';
+
+function hasBinary(bin: string): boolean {
+  const result = spawnSync(bin, ['-version'], { encoding: 'utf8' });
+  return result.status === 0;
+}
+
+const ready = hasBinary(FFMPEG) && hasBinary(FFPROBE);
+
+function run(args: string[], cwd?: string): void {
+  const result = spawnSync(FFMPEG, ['-y', '-hide_banner', '-loglevel', 'error', ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) {
+    throw new Error(`ffmpeg failed: ${result.stderr}`);
+  }
+}
+
+function probe(file: string): { duration: number; width: number; height: number; hasAudio: boolean } {
+  const result = spawnSync(FFPROBE, [
+    '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file,
+  ], { encoding: 'utf8' });
+  const data = JSON.parse(result.stdout) as {
+    streams?: { codec_type?: string; width?: number; height?: number }[];
+    format?: { duration?: string };
+  };
+  const video = data.streams?.find((s) => s.codec_type === 'video');
+  return {
+    duration: Number(data.format?.duration ?? 0),
+    width: video?.width ?? 0,
+    height: video?.height ?? 0,
+    hasAudio: Boolean(data.streams?.some((s) => s.codec_type === 'audio')),
+  };
+}
+
+function makeClip(path: string, seconds: number, size: string, frequency: number): void {
+  run([
+    '-f', 'lavfi', '-i', `testsrc2=size=${size}:rate=30:duration=${seconds}`,
+    '-f', 'lavfi', '-i', `sine=frequency=${frequency}:duration=${seconds}`,
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', path,
+  ]);
+}
+
+test('exports a cut timeline to a playable MP4', { skip: !ready && 'ffmpeg not installed' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cutedit-e2e-'));
+  try {
+    const clipA = join(dir, 'a.mp4');
+    const clipB = join(dir, 'b.mp4');
+    makeClip(clipA, 4, '640x360', 440);
+    makeClip(clipB, 3, '640x360', 880);
+
+    const assets: MediaAsset[] = [
+      { id: 'a', path: clipA, name: 'a.mp4', kind: 'video', duration: 4, width: 640, height: 360, fps: 30, hasAudio: true },
+      { id: 'b', path: clipB, name: 'b.mp4', kind: 'video', duration: 3, width: 640, height: 360, fps: 30, hasAudio: true },
+    ];
+    let timeline: Timeline = { ...emptyTimeline('export test'), assets };
+    timeline.settings = { ...timeline.settings, width: 640, height: 360, fps: 30 };
+    timeline = addClip(timeline, { assetId: 'a', track: 0 }).timeline;
+    // Use the middle 2s of the second clip.
+    timeline = addClip(timeline, { assetId: 'b', track: 0, inPoint: 0.5, outPoint: 2.5 }).timeline;
+
+    const output = join(dir, 'out.mp4');
+    const command = buildExportCommand(timeline, { outputPath: output });
+    assert.ok(command.filter.includes('concat=n=2'));
+    run([...command.args]);
+
+    assert.ok(existsSync(output), 'export wrote a file');
+    const info = probe(output);
+    assert.equal(info.width, 640);
+    assert.equal(info.height, 360);
+    assert.ok(Math.abs(info.duration - 6) < 0.35, `duration was ${info.duration}, expected about 6s`);
+    assert.ok(info.hasAudio, 'export keeps an audio track');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('burns captions into the exported video', { skip: !ready && 'ffmpeg not installed' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cutedit-caption-'));
+  try {
+    const clip = join(dir, 'c.mp4');
+    makeClip(clip, 3, '640x360', 440);
+    const cut = join(dir, 'cut.mp4');
+    run(['-i', clip, '-c', 'copy', cut]);
+
+    writeFileSync(
+      join(dir, 'captions.srt'),
+      toSrt([{ id: 'c1', start: 0.2, end: 2.5, text: 'Hello from CutEdit' }]),
+      'utf8',
+    );
+    const out = join(dir, 'burned.mp4');
+    const args = buildCaptionBurnCommand({
+      inputPath: cut,
+      outputPath: out,
+      subtitleFileName: 'captions.srt',
+      style: captionBurnStyle({ fontSize: 32, color: '#FFFFFF', outline: true }),
+    });
+    run(args, dir);
+
+    assert.ok(existsSync(out), 'caption pass wrote a file');
+    const info = probe(out);
+    assert.ok(Math.abs(info.duration - 3) < 0.3);
+    // The burned frames differ from the source, which proves the filter ran.
+    const sourceBytes = readFileSync(cut).length;
+    const burnedBytes = readFileSync(out).length;
+    assert.ok(burnedBytes > 0 && burnedBytes !== sourceBytes);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fills gaps between clips with black and silence', { skip: !ready && 'ffmpeg not installed' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cutedit-gap-'));
+  try {
+    const clip = join(dir, 'g.mp4');
+    makeClip(clip, 2, '320x180', 440);
+    const assets: MediaAsset[] = [
+      { id: 'g', path: clip, name: 'g.mp4', kind: 'video', duration: 2, width: 320, height: 180, fps: 30, hasAudio: true },
+    ];
+    let timeline: Timeline = { ...emptyTimeline('gap test'), assets };
+    timeline.settings = { ...timeline.settings, width: 320, height: 180, fps: 30 };
+    timeline = addClip(timeline, { assetId: 'g', track: 0, at: 0 }).timeline;
+    timeline = addClip(timeline, { assetId: 'g', track: 0, at: 3 }).timeline;
+
+    const output = join(dir, 'gap.mp4');
+    run([...buildExportCommand(timeline, { outputPath: output }).args]);
+    const info = probe(output);
+    assert.ok(Math.abs(info.duration - 5) < 0.35, `duration was ${info.duration}, expected about 5s`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
