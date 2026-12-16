@@ -16,7 +16,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node scripts/test.mjs",
     "dist": "npm run build && electron-builder --win",
-    "dist:portable": "npm run build && electron-builder --win portable"
+    "dist:portable": "npm run build && electron-builder --win portable",
+    "dist:win": "npm run build && electron-builder --win nsis portable --x64",
+    "dist:zip": "npm run build && electron-builder --win zip --x64"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",
@@ -44,7 +46,9 @@
       "dist/**/*",
       "package.json",
       "node_modules/**/*",
-      "!node_modules/**/{test,__tests__,docs,example,examples,.github}/**"
+      "!node_modules/**/{test,__tests__,docs,example,examples,.github}/**",
+      "!node_modules/ffprobe-static/bin/{darwin,linux,freebsd}/**",
+      "!node_modules/ffmpeg-static/*.gz"
     ],
     "win": {
       "target": [
