@@ -66,7 +66,27 @@ Groq key. Everything else (cutting, auto-cut, export) works offline.
 - Overlay tracks are composited, gaps are filled with black, and captions are burned in a
   second pass so a caption problem can never lose the edit.
 
+### Auto-cut
+
+Pick a silence threshold, preview the cuts on the timeline, then apply them. Filler words come from
+the transcript and cut the same way.
+
 ![Auto-cut](screenshots/autocut.png)
+
+### Export
+
+Choose the frame, resolution, frame rate and quality. Vertical 9:16 crops the picture to fill the
+frame for Shorts and Reels.
+
+![Export](screenshots/export.png)
+
+### Text and look
+
+Titles over the picture, plus per-clip brightness, contrast and saturation.
+
+![Text](screenshots/text.png)
+
+![Look](screenshots/look.png)
 
 ## Requirements
 
@@ -181,6 +201,7 @@ Two design choices worth knowing:
 npm test        # 51 tests
 npm run typecheck
 ```
+
 
 The suite covers the timeline operations, caption parsing, transcript cuts, silence parsing, colour
 filters, transitions, ASS text rendering, ducking and command building. Seven of the tests are end
